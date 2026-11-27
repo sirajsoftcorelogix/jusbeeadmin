@@ -80,6 +80,7 @@ $router->get('/api/fetch_user_notification', [NotificationSettingsController::cl
 $router->post('/api/set_user_notification', [NotificationSettingsController::class, 'setUserNotification'])->middleware(ApiAuthMiddleware::class);
 $router->get('/api/user-notifications', [NotificationSettingsController::class, 'fetchUserNotification'])->middleware(ApiAuthMiddleware::class);
 $router->get('/api/media-categories/{slug}', [MediaController::class, 'category'])->middleware(ApiAuthMiddleware::class);
+$router->get('/api/media-categories/riyaz/media', [MediaController::class, 'riyazMedia'])->middleware(ApiAuthMiddleware::class);
 $router->get('/api/media-categories/{slug}/media', [MediaController::class, 'categoryMedia'])->middleware(ApiAuthMiddleware::class);
 $router->get('/api/media/{slug}', [MediaController::class, 'content'])->middleware(ApiAuthMiddleware::class);
 $router->get('/api/text-content/category/{slug}', [TextContentApiController::class, 'byCategory'])->middleware(ApiAuthMiddleware::class);

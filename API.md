@@ -413,6 +413,12 @@ Example: `GET /api/media-categories/mindfulness`
 }
 ```
 
+### List Riyaz media
+
+`GET /api/media-categories/riyaz/media`
+
+This authenticated endpoint lists Riyaz records linked to active library media. Each media item includes the Riyaz record ID (`riyaz_id`), media ID (`media_id`), and the relative `synced_json` path in addition to the standard media fields. It returns an empty `media` array when there are no active Riyaz records. The `riyaz` media category must exist.
+
 ### List media by category slug
 
 `GET /api/media-categories/{slug}/media`

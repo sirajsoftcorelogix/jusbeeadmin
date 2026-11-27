@@ -23,6 +23,23 @@ class Riyaz extends Model
         return $statement->fetchAll();
     }
 
+    public function activeWithMedia(): array
+    {
+        $statement = $this->db->connection()->query(
+            "SELECT r.id AS riyaz_id, r.media_id, r.synced_json,
+                    r.added_date_time, r.updated_date_time,
+                    library.id, library.title, library.slug, library.thumbnail,
+                    library.media_file, library.media_type, library.play_time,
+                    library.artist, library.description, library.created_at, library.modified_at
+             FROM {$this->table} r
+             JOIN ju_library library ON library.id = r.media_id
+             WHERE library.status = 'active'
+             ORDER BY library.title ASC, library.id DESC"
+        );
+
+        return $statement->fetchAll();
+    }
+
     public function mediaOptions(): array
     {
         return $this->db->connection()->query(

@@ -8,6 +8,7 @@ use App\Core\Controller;
 use App\Core\Response;
 use App\Models\Library;
 use App\Models\MediaCategory;
+use App\Models\Riyaz;
 
 class MediaController extends Controller
 {
@@ -43,6 +44,35 @@ class MediaController extends Controller
         $media = array_map(
             fn (array $item): array => $this->presentMedia($item),
             $library->activeForCategory($slug)
+        );
+
+        return $this->json([
+            'success' => true,
+            'category' => [
+                'category_id' => (int) $category['category_id'],
+                'category_name' => $category['category_name'],
+                'slug' => $category['slug'],
+            ],
+            'media' => $media,
+        ]);
+    }
+
+    public function riyazMedia(MediaCategory $categories, Riyaz $riyaz): Response
+    {
+        $category = $categories->findBySlug('riyaz');
+        if ($category === null) {
+            return $this->fail('Media category not found.', 404);
+        }
+
+        $media = array_map(
+            static function (array $item): array {
+                $item['riyaz_id'] = (int) $item['riyaz_id'];
+                $item['media_id'] = (int) $item['media_id'];
+                $item['id'] = (int) $item['id'];
+
+                return $item;
+            },
+            $riyaz->activeWithMedia()
         );
 
         return $this->json([
