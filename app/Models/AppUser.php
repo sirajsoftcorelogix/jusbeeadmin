@@ -33,9 +33,9 @@ class AppUser extends Model
     public function create(
         string $firstName,
         string $lastName,
-        string $email,
-        string $phone,
-        string $passwordHash,
+        ?string $email,
+        ?string $phone,
+        ?string $passwordHash,
         array $profile = []
     ): int {
         $connection = $this->db->connection();

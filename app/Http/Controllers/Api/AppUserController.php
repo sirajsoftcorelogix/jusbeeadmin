@@ -12,15 +12,32 @@ use App\Models\AppUserToken;
 
 class AppUserController extends Controller
 {
+    private const PHONE_OTP = '1234';
+
     public function register(Request $request, AppUser $users, AppUserToken $tokens): Response
     {
         $input = $this->fields($request);
         [$profile, $profileErrors] = $this->profileFields($request);
-        $password = $this->string($request->input('password'));
+        $password = $request->input('password') === null
+            ? ''
+            : $this->string($request->input('password'));
 
         $errors = array_merge($this->validateProfile($input, $users, null), $profileErrors);
-        if (strlen($password) < 8 || strlen($password) > 72) {
+        if ($password !== '' && (strlen($password) < 8 || strlen($password) > 72)) {
             $errors['password'] = 'Password must be 8 to 72 characters.';
+        }
+        if (
+            $input['email'] === null
+            && $input['phone'] !== null
+            && !$this->validPhoneOtp($request->input('otp'))
+        ) {
+            $errors['otp'] = 'A valid OTP is required to register with a phone number.';
+        } elseif (
+            $input['phone'] !== null
+            && $request->input('otp') !== null
+            && !$this->validPhoneOtp($request->input('otp'))
+        ) {
+            $errors['otp'] = 'The OTP is invalid.';
         }
         if ($errors !== []) {
             return $this->fail('Validation failed.', 422, $errors);
@@ -31,7 +48,7 @@ class AppUserController extends Controller
             $input['last_name'],
             $input['email'],
             $input['phone'],
-            password_hash($password, PASSWORD_DEFAULT),
+            $password !== '' ? password_hash($password, PASSWORD_DEFAULT) : null,
             $profile
         );
         $issued = $tokens->issue($id, $this->device($request));
@@ -48,20 +65,37 @@ class AppUserController extends Controller
 
     public function login(Request $request, AppUser $users, AppUserToken $tokens): Response
     {
+        $phone = $this->string($request->input('phone'));
         $login = strtolower($this->string($request->input('login', $request->input('email'))));
-        $password = $this->string($request->input('password'));
-        if ($login === '' || $password === '') {
-            return $this->fail('Validation failed.', 422, ['login' => 'Email or phone and password are required.']);
+        if ($phone === '' && $login !== '' && !str_contains($login, '@') && $request->input('otp') !== null) {
+            $phone = $login;
         }
 
-        $user = str_contains($login, '@')
-            ? $users->findByEmail($login)
-            : $users->findByPhone($this->normalizePhone($login));
+        if ($phone !== '') {
+            $normalizedPhone = $this->normalizePhone($phone);
+            if (!$this->validPhone($normalizedPhone)) {
+                return $this->fail('Validation failed.', 422, ['phone' => 'Provide a valid phone number (7 to 15 digits).']);
+            }
+            if (!$this->validPhoneOtp($request->input('otp'))) {
+                return $this->fail('Invalid OTP.', 401);
+            }
+            $user = $users->findByPhone($normalizedPhone);
+            if ($user === null) {
+                return $this->fail('Invalid credentials.', 401);
+            }
+        } else {
+            $email = strtolower($this->string($request->input('email', $login)));
+            $password = $this->string($request->input('password'));
+            if ($email === '' || $password === '') {
+                return $this->fail('Validation failed.', 422, ['login' => 'Email and password are required.']);
+            }
+            $user = $users->findByEmail($email);
 
-        // Always run a hash check so response time does not reveal whether the account exists.
-        $hash = $user['password'] ?? '$2y$10$usesomesillystringforsaltuOWmW0VvBwhYdZpV7HbmaLgm0n4eq';
-        if (!password_verify($password, $hash) || $user === null) {
-            return $this->fail('Invalid credentials.', 401);
+            // Always run a hash check so response time does not reveal whether the account exists.
+            $hash = $user['password'] ?? '$2y$10$usesomesillystringforsaltuOWmW0VvBwhYdZpV7HbmaLgm0n4eq';
+            if (!password_verify($password, $hash) || $user === null) {
+                return $this->fail('Invalid credentials.', 401);
+            }
         }
         if ($user['status'] !== 'active') {
             return $this->fail('This account is inactive.', 403);
@@ -106,12 +140,15 @@ class AppUserController extends Controller
         $id = (int) $user['id'];
         $input = [];
         foreach (['first_name', 'last_name', 'email', 'phone'] as $field) {
-            $input[$field] = $request->input($field) !== null
+            $value = $request->input($field) !== null
                 ? $this->string($request->input($field))
-                : (string) $user[$field];
+                : (string) ($user[$field] ?? '');
+            $input[$field] = in_array($field, ['email', 'phone'], true) && $value === ''
+                ? null
+                : $value;
         }
-        $input['email'] = strtolower($input['email']);
-        $input['phone'] = $this->normalizePhone($input['phone']);
+        $input['email'] = $input['email'] !== null ? strtolower($input['email']) : null;
+        $input['phone'] = $input['phone'] !== null ? $this->normalizePhone($input['phone']) : null;
 
         $errors = $this->validateProfile($input, $users, $id);
         $changes = [];
@@ -156,14 +193,17 @@ class AppUserController extends Controller
         ]);
     }
 
-    /** @return array{first_name:string,last_name:string,email:string,phone:string} */
+    /** @return array{first_name:string,last_name:string,email:?string,phone:?string} */
     private function fields(Request $request): array
     {
+        $email = strtolower($this->string($request->input('email')));
+        $phone = $this->normalizePhone($this->string($request->input('phone')));
+
         return [
             'first_name' => $this->string($request->input('first_name')),
             'last_name' => $this->string($request->input('last_name')),
-            'email' => strtolower($this->string($request->input('email'))),
-            'phone' => $this->normalizePhone($this->string($request->input('phone'))),
+            'email' => $email !== '' ? $email : null,
+            'phone' => $phone !== '' ? $phone : null,
         ];
     }
 
@@ -240,23 +280,30 @@ class AppUserController extends Controller
         $errors = [];
 
         $firstNameLength = mb_strlen($input['first_name']);
-        if ($firstNameLength < 1 || $firstNameLength > 120) {
-            $errors['first_name'] = 'First name must be 1 to 120 characters.';
+        if ($firstNameLength > 120) {
+            $errors['first_name'] = 'First name must be 120 characters or fewer.';
         }
         if (mb_strlen($input['last_name']) > 120) {
             $errors['last_name'] = 'Last name must be 120 characters or fewer.';
         }
 
-        if (filter_var($input['email'], FILTER_VALIDATE_EMAIL) === false || strlen($input['email']) > 190) {
-            $errors['email'] = 'Provide a valid email address.';
-        } elseif ($users->emailExists($input['email'], $excludeId)) {
-            $errors['email'] = 'This email is already registered.';
+        if ($input['email'] === null && $input['phone'] === null) {
+            $errors['email'] = 'Provide an email address or phone number.';
+        }
+        if ($input['email'] !== null) {
+            if (filter_var($input['email'], FILTER_VALIDATE_EMAIL) === false || strlen($input['email']) > 190) {
+                $errors['email'] = 'Provide a valid email address.';
+            } elseif ($users->emailExists($input['email'], $excludeId)) {
+                $errors['email'] = 'This email is already registered.';
+            }
         }
 
-        if (preg_match('/^\+?[0-9]{7,15}$/', $input['phone']) !== 1) {
-            $errors['phone'] = 'Provide a valid phone number (7 to 15 digits).';
-        } elseif ($users->phoneExists($input['phone'], $excludeId)) {
-            $errors['phone'] = 'This phone number is already registered.';
+        if ($input['phone'] !== null) {
+            if (!$this->validPhone($input['phone'])) {
+                $errors['phone'] = 'Provide a valid phone number (7 to 15 digits).';
+            } elseif ($users->phoneExists($input['phone'], $excludeId)) {
+                $errors['phone'] = 'This phone number is already registered.';
+            }
         }
 
         return $errors;
@@ -314,5 +361,16 @@ class AppUserController extends Controller
     private function normalizePhone(string $phone): string
     {
         return preg_replace('/[\s\-().]/', '', $phone) ?? $phone;
+    }
+
+    private function validPhone(string $phone): bool
+    {
+        return preg_match('/^\+?[0-9]{7,15}$/', $phone) === 1;
+    }
+
+    private function validPhoneOtp(mixed $otp): bool
+    {
+        return (is_string($otp) || is_int($otp))
+            && hash_equals(self::PHONE_OTP, (string) $otp);
     }
 }

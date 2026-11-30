@@ -1,0 +1,4 @@
+ALTER TABLE ju_app_users
+    MODIFY email VARCHAR(190) NULL,
+    MODIFY phone VARCHAR(20) NULL,
+    MODIFY password VARCHAR(255) NULL;

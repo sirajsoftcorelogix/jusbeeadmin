@@ -54,15 +54,16 @@ Notification preference endpoints are `POST /api/Set_user_notification` and `GET
 
 `POST /api/register`
 
-Required JSON fields:
+Provide at least one of `email` or `phone`. All other registration fields are optional. When registering with a phone number and no email address, include the temporary OTP `1234`.
 
 | Field | Type | Constraints |
 |---|---|---|
-| `first_name` | string | 1–120 characters |
-| `last_name` | string | Optional; up to 120 characters and may be empty |
-| `email` | string | Valid email, up to 190 characters; must be unique |
-| `phone` | string | 7–15 digits, optionally prefixed with `+`; must be unique |
-| `password` | string | 8–72 characters |
+| `first_name` | string | Optional; up to 120 characters |
+| `last_name` | string | Optional; up to 120 characters |
+| `email` | string or `null` | Optional; valid email up to 190 characters; must be unique |
+| `phone` | string or `null` | Optional; 7–15 digits, optionally prefixed with `+`; must be unique |
+| `password` | string | Optional; if provided, 8–72 characters |
+| `otp` | string or integer | Required as `1234` when registering with phone only |
 
 Optional profile fields:
 
@@ -86,13 +87,21 @@ Example request:
   "first_name": "Ari",
   "last_name": "Lee",
   "email": "ari@example.com",
-  "phone": "+15551234567",
   "password": "replace-with-a-secure-password",
   "device_id": "phone-abc123",
   "birth_date": "1995-06-15",
   "reduce_stress": true,
   "sleep_better": false,
   "device_name": "Ari's phone"
+}
+```
+
+For phone-only registration, send `phone` and `otp: "1234"`; names and password may be omitted:
+
+```json
+{
+  "phone": "+15551234567",
+  "otp": "1234"
 }
 ```
 
@@ -131,22 +140,27 @@ Success response (`201 Created`):
 
 `POST /api/login`
 
-Send `password` and either:
-
-- `login`: an email address or phone number; or
-- `email`: an email address (accepted as an alternative to `login`).
-
-`device_name` is optional.
+Email/password login accepts `email` (or `login`) and `password`:
 
 ```json
 {
-  "login": "ari@example.com",
-  "password": "replace-with-a-secure-password",
-  "device_name": "Ari's phone"
+  "email": "ari@example.com",
+  "password": "replace-with-a-secure-password"
 }
 ```
 
-A successful login returns `200 OK` with the same token and user response structure as registration, with `"message": "Login successful."`.
+Phone/OTP login accepts `phone` (or a phone number in `login`) and the temporary OTP `1234`:
+
+```json
+{
+  "phone": "+15551234567",
+  "otp": "1234"
+}
+```
+
+`device_name` is optional.
+
+A successful login returns `200 OK` with the same token and user response structure as registration, with `"message": "Login successful."`. Social authentication is completed by the client; this API does not accept a client-supplied social ID or email as authentication proof.
 
 ## Get profile
 
