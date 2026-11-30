@@ -47,4 +47,50 @@ class JournalLog extends Model
 
         return (int) $connection->lastInsertId();
     }
+
+    /** @return array{streak_days:int,meditation_minutes:int,journal_entries_count:int,habits_completed_count:int} */
+    public function statsForUser(int $userId): array
+    {
+        $connection = $this->db->connection();
+        $count = $connection->prepare(
+            "SELECT COUNT(*) FROM {$this->table}
+             WHERE app_user_id = :app_user_id"
+        );
+        $count->execute(['app_user_id' => $userId]);
+
+        $dates = $connection->prepare(
+            "SELECT DISTINCT DATE(added_date_time) AS entry_date
+             FROM {$this->table}
+             WHERE app_user_id = :app_user_id
+             ORDER BY entry_date DESC"
+        );
+        $dates->execute(['app_user_id' => $userId]);
+
+        $today = new \DateTimeImmutable('today');
+        $expectedDate = $today;
+        $streakDays = 0;
+        foreach ($dates->fetchAll(\PDO::FETCH_COLUMN) as $entryDate) {
+            $date = \DateTimeImmutable::createFromFormat('!Y-m-d', (string) $entryDate);
+            if ($date === false) {
+                throw new \RuntimeException('A journal entry has an invalid date.');
+            }
+
+            if ($streakDays === 0 && $date == $today->modify('-1 day')) {
+                $expectedDate = $date;
+            }
+            if ($date != $expectedDate) {
+                break;
+            }
+
+            $streakDays++;
+            $expectedDate = $expectedDate->modify('-1 day');
+        }
+
+        return [
+            'streak_days' => $streakDays,
+            'meditation_minutes' => 0,
+            'journal_entries_count' => (int) $count->fetchColumn(),
+            'habits_completed_count' => 0,
+        ];
+    }
 }

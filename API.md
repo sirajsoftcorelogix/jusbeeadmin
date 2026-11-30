@@ -37,6 +37,9 @@ Notification preference endpoints are `POST /api/Set_user_notification` and `GET
 | `GET` | `/api/fetch_user_notification` | App-user bearer token | Fetch notification preferences |
 | `POST` | `/api/register` | Public | Register and issue an access token |
 | `POST` | `/api/login` | Public | Log in and issue an access token |
+| `DELETE` | `/api/profile` | App-user bearer token | Permanently delete the authenticated user's account |
+| `POST` | `/api/app_user/avatar` | App-user bearer token | Upload or replace the authenticated user's avatar |
+| `GET` | `/api/app_user/stats` | App-user bearer token | Get the authenticated user's profile statistics |
 | `GET` | `/api/profile` | Bearer token | Get the authenticated user's profile |
 | `PUT` | `/api/profile` | Bearer token | Update profile fields or password |
 | `POST` | `/api/profile` | Bearer token | Same profile update operation |
@@ -161,6 +164,50 @@ Phone/OTP login accepts `phone` (or a phone number in `login`) and the temporary
 `device_name` is optional.
 
 A successful login returns `200 OK` with the same token and user response structure as registration, with `"message": "Login successful."`. Social authentication is completed by the client; this API does not accept a client-supplied social ID or email as authentication proof.
+
+## Delete account
+
+`DELETE /api/profile`
+
+Requires a bearer token. Permanently deletes the authenticated user's account and associated records. Returns `200 OK`:
+
+```json
+{
+  "success": true,
+  "message": "Account deleted."
+}
+```
+
+## Upload avatar
+
+`POST /api/app_user/avatar`
+
+Requires a bearer token and `multipart/form-data` with an `avatar` file field. JPEG, PNG, and WebP images up to 5 MB are accepted. Uploading another avatar replaces the existing app-user avatar.
+
+Success response (`200 OK`):
+
+```json
+{
+  "success": true,
+  "profile_thumbnail": "https://example.com/uploads/app-users/avatar-0123456789abcdef0123456789abcdef.jpg"
+}
+```
+
+## User stats
+
+`GET /api/app_user/stats`
+
+Requires a bearer token. The journal streak counts consecutive days with at least one journal-log entry of any type, including today or yesterday. `journal_entries_count` includes all journal-log types. Meditation and habit completion are not currently tracked in the database, so those values are returned as `0` until tracking is added.
+
+```json
+{
+  "success": true,
+  "streak_days": 3,
+  "meditation_minutes": 0,
+  "journal_entries_count": 12,
+  "habits_completed_count": 0
+}
+```
 
 ## Get profile
 

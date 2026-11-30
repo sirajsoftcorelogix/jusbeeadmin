@@ -90,6 +90,9 @@ $router->get('/api/counsellors/{id}', [CounsellorApiController::class, 'show'])-
 $router->get('/api/conselor_list', [CounsellorApiController::class, 'index'])->middleware(ApiAuthMiddleware::class);
 $router->get('/api/conselor_by_id/{id}', [CounsellorApiController::class, 'show'])->middleware(ApiAuthMiddleware::class);
 $router->get('/api/profile', [AppUserController::class, 'profile'])->middleware(ApiAuthMiddleware::class);
+$router->delete('/api/profile', [AppUserController::class, 'deleteAccount'])->middleware(ApiAuthMiddleware::class);
+$router->post('/api/app_user/avatar', [AppUserController::class, 'uploadAvatar'])->middleware(ApiAuthMiddleware::class);
+$router->get('/api/app_user/stats', [AppUserController::class, 'stats'])->middleware(ApiAuthMiddleware::class);
 $router->post('/api/logout', [AppUserController::class, 'logout'])->middleware(ApiAuthMiddleware::class);
 $router->post('/api/logout-all', [AppUserController::class, 'logoutAll'])->middleware(ApiAuthMiddleware::class);
 $router->put('/api/profile', [AppUserController::class, 'update'])->middleware(ApiAuthMiddleware::class);

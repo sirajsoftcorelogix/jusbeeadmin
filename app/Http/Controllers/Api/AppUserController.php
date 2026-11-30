@@ -9,6 +9,7 @@ use App\Core\Request;
 use App\Core\Response;
 use App\Models\AppUser;
 use App\Models\AppUserToken;
+use App\Models\JournalLog;
 
 class AppUserController extends Controller
 {
@@ -117,6 +118,83 @@ class AppUserController extends Controller
     public function profile(Request $request): Response
     {
         return $this->json(['success' => true, 'user' => $this->present($request->attribute('api_user'))]);
+    }
+
+    public function deleteAccount(Request $request, AppUser $users): Response
+    {
+        $user = $request->attribute('api_user');
+        $users->delete((int) $user['id']);
+        $this->deleteAvatar($user['profile_thumbnail'] ?? null);
+
+        return $this->json(['success' => true, 'message' => 'Account deleted.']);
+    }
+
+    public function uploadAvatar(Request $request, AppUser $users): Response
+    {
+        $file = $request->file('avatar');
+        if ($file === null || (int) ($file['error'] ?? UPLOAD_ERR_NO_FILE) === UPLOAD_ERR_NO_FILE) {
+            return $this->fail('An avatar image is required.', 422, ['avatar' => 'Select an image to upload.']);
+        }
+
+        $errorCode = (int) ($file['error'] ?? UPLOAD_ERR_NO_FILE);
+        if ($errorCode === UPLOAD_ERR_INI_SIZE || $errorCode === UPLOAD_ERR_FORM_SIZE) {
+            return $this->fail('Avatar upload is too large.', 413, ['avatar' => 'Maximum file size is 5 MB.']);
+        }
+        if ($errorCode !== UPLOAD_ERR_OK || !is_uploaded_file($file['tmp_name'])) {
+            return $this->fail('Avatar upload failed.', 422, ['avatar' => 'Upload a valid image file.']);
+        }
+        if ((int) ($file['size'] ?? 0) > 5 * 1024 * 1024) {
+            return $this->fail('Avatar upload is too large.', 413, ['avatar' => 'Maximum file size is 5 MB.']);
+        }
+
+        $extension = strtolower(pathinfo((string) ($file['name'] ?? ''), PATHINFO_EXTENSION));
+        $mime = (string) (new \finfo(FILEINFO_MIME_TYPE))->file($file['tmp_name']);
+        $image = @getimagesize($file['tmp_name']);
+        $validImages = [
+            'jpg' => 'image/jpeg',
+            'jpeg' => 'image/jpeg',
+            'png' => 'image/png',
+            'webp' => 'image/webp',
+        ];
+        if (
+            !isset($validImages[$extension])
+            || $mime !== $validImages[$extension]
+            || $image === false
+            || ($image['mime'] ?? null) !== $validImages[$extension]
+        ) {
+            return $this->fail(
+                'Avatar must be a JPEG, PNG, or WebP image.',
+                422,
+                ['avatar' => 'Allowed formats: JPEG, PNG, WebP.']
+            );
+        }
+
+        $directory = dirname(__DIR__, 4) . '/public/uploads/app-users';
+        if (!is_dir($directory) && !mkdir($directory, 0775, true) && !is_dir($directory)) {
+            return $this->fail('Unable to create avatar upload directory.', 500);
+        }
+
+        $name = 'avatar-' . bin2hex(random_bytes(16)) . '.' . $extension;
+        if (!move_uploaded_file($file['tmp_name'], $directory . '/' . $name)) {
+            return $this->fail('Avatar upload failed.', 500);
+        }
+
+        $user = $request->attribute('api_user');
+        $avatarPath = 'uploads/app-users/' . $name;
+        $users->update((int) $user['id'], ['profile_thumbnail' => $avatarPath]);
+        $this->deleteAvatar($user['profile_thumbnail'] ?? null);
+
+        return $this->json([
+            'success' => true,
+            'profile_thumbnail' => rtrim((string) config('app.url'), '/') . '/' . $avatarPath,
+        ]);
+    }
+
+    public function stats(Request $request, JournalLog $journalLogs): Response
+    {
+        $stats = $journalLogs->statsForUser((int) $request->attribute('api_user')['id']);
+
+        return $this->json(['success' => true] + $stats);
     }
 
     public function logout(Request $request, AppUserToken $tokens): Response
@@ -372,5 +450,17 @@ class AppUserController extends Controller
     {
         return (is_string($otp) || is_int($otp))
             && hash_equals(self::PHONE_OTP, (string) $otp);
+    }
+
+    private function deleteAvatar(mixed $path): void
+    {
+        if (!is_string($path) || preg_match('#^uploads/app-users/avatar-[a-f0-9]{32}\.(?:jpe?g|png|webp)$#', $path) !== 1) {
+            return;
+        }
+
+        $fullPath = dirname(__DIR__, 4) . '/public/' . $path;
+        if (is_file($fullPath) && !unlink($fullPath)) {
+            error_log("Unable to remove app-user avatar: {$fullPath}");
+        }
     }
 }
