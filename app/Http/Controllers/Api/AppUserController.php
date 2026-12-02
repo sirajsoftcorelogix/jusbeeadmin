@@ -102,7 +102,7 @@ class AppUserController extends Controller
             }
             $user = $users->findByPhone($normalizedPhone);
             if ($user === null) {
-                return $this->fail('Invalid credentials.', 401);
+                return $this->fail('Invalid credentials..', 401);
             }
         } else {
             $email = strtolower($this->string($request->input('email', $login)));
