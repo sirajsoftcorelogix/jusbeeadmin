@@ -9,15 +9,14 @@ use App\Core\Request;
 use App\Core\Response;
 use App\Models\AppUser;
 use App\Models\AppUserIdentity;
+use App\Models\AppUserOtp;
 use App\Models\AppUserToken;
 use App\Models\JournalLog;
 use App\Services\SocialIdentityVerifier;
 
 class AppUserController extends Controller
 {
-    private const PHONE_OTP = '1234';
-
-    public function register(Request $request, AppUser $users, AppUserToken $tokens): Response
+    public function register(Request $request, AppUser $users, AppUserToken $tokens, AppUserOtp $otps): Response
     {
         $input = $this->fields($request);
         [$profile, $profileErrors] = $this->profileFields($request);
@@ -29,21 +28,26 @@ class AppUserController extends Controller
         if ($password !== '' && (strlen($password) < 8 || strlen($password) > 72)) {
             $errors['password'] = 'Password must be 8 to 72 characters.';
         }
-        if (
-            $input['email'] === null
-            && $input['phone'] !== null
-            && (!$this->staticOtpEnabled() || !$this->validPhoneOtp($request->input('otp')))
-        ) {
-            $errors['otp'] = 'A valid OTP is required to register with a phone number. Static OTP is available only in non-production environments.';
-        } elseif (
-            $input['phone'] !== null
-            && $request->input('otp') !== null
-            && (!$this->staticOtpEnabled() || !$this->validPhoneOtp($request->input('otp')))
-        ) {
-            $errors['otp'] = 'The OTP is invalid or unavailable in this environment.';
+        $otp = $this->otpValue($request->input('otp'));
+        $otpRequired = $input['email'] === null && $input['phone'] !== null;
+        $otpIdentifierType = $input['phone'] !== null ? 'phone' : 'email';
+        $otpIdentifier = $otpIdentifierType === 'phone' ? $input['phone'] : $input['email'];
+        if ($otpRequired && !$this->otpDeliveryEnabled()) {
+            $errors['otp'] = 'OTP registration is unavailable because email/SMS delivery is not configured.';
+        } elseif ($otpRequired && $otp === null) {
+            $errors['otp'] = 'A valid four-digit OTP is required to register with a phone number.';
+        } elseif ($request->input('otp') !== null && $otp === null) {
+            $errors['otp'] = 'OTP must be a four-digit numeric code.';
+        } elseif ($request->input('otp') !== null && !$this->otpDeliveryEnabled()) {
+            $errors['otp'] = 'OTP verification is unavailable because email/SMS delivery is not configured.';
         }
         if ($errors !== []) {
             return $this->fail('Validation failed.', 422, $errors);
+        }
+        if ($otp !== null && !$otps->consume($otpIdentifierType, (string) $otpIdentifier, $otp)) {
+            return $this->fail('OTP is invalid, expired, or has already been used.', 422, [
+                'otp' => 'Request a new OTP and try again.',
+            ]);
         }
 
         $id = $users->create(
@@ -56,17 +60,27 @@ class AppUserController extends Controller
         );
         $issued = $tokens->issue($id, $this->device($request));
 
-        return $this->json([
+        $response = [
             'success' => true,
             'message' => 'Registration successful.',
             'token' => $issued['token'],
             'token_type' => 'Bearer',
             'expires_at' => $issued['expires_at'],
             'user' => $this->present($users->find($id)),
-        ], 201);
+        ];
+        if ($this->otpDeliveryEnabled()) {
+            $response['otp'] = (int) $otps->issue(
+                $input['phone'] !== null ? 'phone' : 'email',
+                (string) ($input['phone'] ?? $input['email'])
+            );
+            $response['otp_delivery'] = 'development_generated';
+            $response['otp_expires_in'] = AppUserOtp::TTL_MINUTES * 60;
+        }
+
+        return $this->json($response, 201);
     }
 
-    public function login(Request $request, AppUser $users, AppUserToken $tokens): Response
+    public function login(Request $request, AppUser $users, AppUserToken $tokens, AppUserOtp $otps): Response
     {
         $phone = $this->string($request->input('phone'));
         $login = strtolower($this->string($request->input('login', $request->input('email'))));
@@ -79,8 +93,12 @@ class AppUserController extends Controller
             if (!$this->validPhone($normalizedPhone)) {
                 return $this->fail('Validation failed.', 422, ['phone' => 'Provide a valid phone number (7 to 15 digits).']);
             }
-            if (!$this->staticOtpEnabled() || !$this->validPhoneOtp($request->input('otp'))) {
-                return $this->fail('Invalid OTP.', 401);
+            $otp = $this->otpValue($request->input('otp'));
+            if (!$this->otpDeliveryEnabled()) {
+                return $this->fail('OTP login is unavailable because SMS delivery is not configured.', 503);
+            }
+            if ($otp === null || !$otps->consume('phone', $normalizedPhone, $otp)) {
+                return $this->fail('Invalid, expired, or already used OTP.', 401);
             }
             $user = $users->findByPhone($normalizedPhone);
             if ($user === null) {
@@ -89,15 +107,32 @@ class AppUserController extends Controller
         } else {
             $email = strtolower($this->string($request->input('email', $login)));
             $password = $this->string($request->input('password'));
-            if ($email === '' || $password === '') {
+            if ($email === '') {
                 return $this->fail('Validation failed.', 422, ['login' => 'Email and password are required.']);
             }
-            $user = $users->findByEmail($email);
+            if ($request->input('otp') !== null) {
+                $otp = $this->otpValue($request->input('otp'));
+                if (!$this->otpDeliveryEnabled()) {
+                    return $this->fail('OTP login is unavailable because email delivery is not configured.', 503);
+                }
+                if ($otp === null || !$otps->consume('email', $email, $otp)) {
+                    return $this->fail('Invalid, expired, or already used OTP.', 401);
+                }
+                $user = $users->findByEmail($email);
+                if ($user === null) {
+                    return $this->fail('Invalid credentials.', 401);
+                }
+            } else {
+                if ($password === '') {
+                    return $this->fail('Validation failed.', 422, ['login' => 'Email and password are required.']);
+                }
+                $user = $users->findByEmail($email);
 
-            // Always run a hash check so response time does not reveal whether the account exists.
-            $hash = $user['password'] ?? '$2y$10$usesomesillystringforsaltuOWmW0VvBwhYdZpV7HbmaLgm0n4eq';
-            if (!password_verify($password, $hash) || $user === null) {
-                return $this->fail('Invalid credentials.', 401);
+                // Always run a hash check so response time does not reveal whether the account exists.
+                $hash = $user['password'] ?? '$2y$10$usesomesillystringforsaltuOWmW0VvBwhYdZpV7HbmaLgm0n4eq';
+                if (!password_verify($password, $hash) || $user === null) {
+                    return $this->fail('Invalid credentials.', 401);
+                }
             }
         }
         if ($user['status'] !== 'active') {
@@ -150,48 +185,91 @@ class AppUserController extends Controller
         ]);
     }
 
-    public function sendOtp(Request $request): Response
+    public function sendOtp(Request $request, AppUserOtp $otps): Response
     {
+        $email = strtolower($this->string($request->input('email')));
         $phone = $this->normalizePhone($this->string($request->input('phone')));
-        if (!$this->validPhone($phone)) {
-            return $this->fail('Validation failed.', 422, ['phone' => 'Provide a valid phone number.']);
+        if (($email === '') === ($phone === '')) {
+            return $this->fail(
+                'Provide exactly one email or phone number.',
+                422,
+                ['identifier' => 'Provide exactly one of email or phone.']
+            );
         }
-        if (!$this->staticOtpEnabled()) {
-            return $this->fail('OTP delivery is not configured.', 503);
+
+        if ($email !== '') {
+            if (filter_var($email, FILTER_VALIDATE_EMAIL) === false || strlen($email) > 190) {
+                return $this->fail('Validation failed.', 422, ['email' => 'Provide a valid email address.']);
+            }
+            $identifierType = 'email';
+        } else {
+            if (!$this->validPhone($phone)) {
+                return $this->fail('Validation failed.', 422, ['phone' => 'Provide a valid phone number.']);
+            }
+            $identifierType = 'phone';
         }
+        if (!$this->otpDeliveryEnabled()) {
+            return $this->fail('OTP delivery is not configured. Generated OTPs are available only in non-production environments.', 503);
+        }
+        $identifier = $identifierType === 'email' ? $email : $phone;
+        $otp = $otps->issue($identifierType, $identifier);
 
         return $this->json([
             'success' => true,
-            'message' => 'Temporary static OTP is available for testing; no SMS was sent.',
-            'delivery' => 'development_static',
-            'otp' => self::PHONE_OTP,
+            'message' => 'Generated OTP is available for testing; no email or SMS was sent.',
+            'delivery' => 'development_generated',
+            'identifier_type' => $identifierType,
+            'expires_in' => AppUserOtp::TTL_MINUTES * 60,
+            'otp' => (int) $otp,
         ]);
     }
 
     public function verifyOtp(
         Request $request,
         AppUser $users,
-        AppUserToken $tokens
+        AppUserToken $tokens,
+        AppUserOtp $otps
     ): Response {
+        $email = strtolower($this->string($request->input('email')));
         $phone = $this->normalizePhone($this->string($request->input('phone')));
-        if (!$this->validPhone($phone)) {
+        if (($email === '') === ($phone === '')) {
+            return $this->fail(
+                'Provide exactly one email or phone number.',
+                422,
+                ['identifier' => 'Provide exactly one of email or phone.']
+            );
+        }
+        if ($email !== '') {
+            if (filter_var($email, FILTER_VALIDATE_EMAIL) === false || strlen($email) > 190) {
+                return $this->fail('Validation failed.', 422, ['email' => 'Provide a valid email address.']);
+            }
+        } elseif (!$this->validPhone($phone)) {
             return $this->fail('Validation failed.', 422, ['phone' => 'Provide a valid phone number.']);
         }
-        if (!$this->staticOtpEnabled()) {
+        if (!$this->otpDeliveryEnabled()) {
             return $this->fail('OTP verification is not configured.', 503);
         }
-        if (!$this->validPhoneOtp($request->input('otp'))) {
-            return $this->fail('Invalid OTP.', 401);
+        $otp = $this->otpValue($request->input('otp'));
+        if ($otp === null) {
+            return $this->fail('OTP must be a four-digit numeric code.', 422, ['otp' => 'Provide exactly four digits.']);
         }
 
-        $user = $users->findByPhone($phone);
+        $identifierType = $email !== '' ? 'email' : 'phone';
+        $identifier = $email !== '' ? $email : $phone;
+        $user = $email !== '' ? $users->findByEmail($email) : $users->findByPhone($phone);
         if ($user === null) {
+            if (!$otps->matches($identifierType, $identifier, $otp)) {
+                return $this->fail('Invalid or expired OTP.', 401);
+            }
             return $this->json([
                 'success' => true,
                 'verified' => true,
                 'account_exists' => false,
-                'message' => 'Phone verified. Continue with registration.',
+                'message' => 'Identifier verified. Continue with registration.',
             ]);
+        }
+        if (!$otps->consume($identifierType, $identifier, $otp)) {
+            return $this->fail('Invalid, expired, or already used OTP.', 401);
         }
         if ($user['status'] !== 'active') {
             return $this->fail('This account is inactive.', 403);
@@ -616,13 +694,14 @@ class AppUserController extends Controller
         return preg_match('/^\+?[0-9]{7,15}$/', $phone) === 1;
     }
 
-    private function validPhoneOtp(mixed $otp): bool
+    private function otpValue(mixed $otp): ?string
     {
-        return (is_string($otp) || is_int($otp))
-            && hash_equals(self::PHONE_OTP, (string) $otp);
+        $value = is_string($otp) || is_int($otp) ? (string) $otp : '';
+
+        return preg_match('/^[0-9]{4}$/D', $value) === 1 ? $value : null;
     }
 
-    private function staticOtpEnabled(): bool
+    private function otpDeliveryEnabled(): bool
     {
         return in_array((string) config('app.env'), ['local', 'development', 'testing'], true);
     }

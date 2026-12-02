@@ -38,8 +38,8 @@ Notification preference endpoints are `POST /api/Set_user_notification` and `GET
 | `POST` | `/api/register` | Public | Register and issue an access token |
 | `POST` | `/api/login` | Public | Log in and issue an access token |
 | `POST` | `/api/check-user` | Public | Check whether an email or phone is registered |
-| `POST` | `/api/send-otp` | Public | Get the temporary static phone OTP for testing |
-| `POST` | `/api/verify-otp` | Public | Verify a phone OTP and log in an existing account |
+| `POST` | `/api/send-otp` | Public | Generate a four-digit email or phone OTP |
+| `POST` | `/api/verify-otp` | Public | Verify an email or phone OTP and log in an existing account |
 | `POST` | `/api/social-login` | Public | Verify a Google or Apple ID token and log in |
 | `DELETE` | `/api/profile` | App-user bearer token | Permanently delete the authenticated user's account |
 | `POST` | `/api/app_user/avatar` | App-user bearer token | Upload or replace the authenticated user's avatar |
@@ -74,30 +74,32 @@ Provide exactly one email or phone. The response indicates whether that identifi
 { "success": true, "identifier_type": "email", "exists": true }
 ```
 
-## Send and verify phone OTP
+## Send and verify email or phone OTP
 
 `POST /api/send-otp`
 
-Accepts `phone` and validates its format. SMS delivery is not configured: this endpoint uses the existing temporary static code and returns it for testing:
+Accepts exactly one of `email` or `phone` and validates its format. OTPs are cryptographically generated four-digit numeric codes, stored as hashes, expire after 10 minutes, and are limited to five attempts. Email and SMS delivery are not configured; in non-production environments the code is returned for testing:
 
 ```json
 {
   "success": true,
-  "message": "Temporary static OTP is available for testing; no SMS was sent.",
-  "delivery": "development_static",
-  "otp": "1234"
+  "message": "Generated OTP is available for testing; no email or SMS was sent.",
+  "delivery": "development_generated",
+  "identifier_type": "email",
+  "expires_in": 600,
+  "otp": 5837
 }
 ```
 
-This static OTP is not suitable for production. Replace the test flow with an SMS provider before enabling real phone verification.
+The code shown is an example; each request receives a different code. The actual code is returned only in non-production environments. In production, the endpoint responds with `503` until an email/SMS delivery provider is configured. Apply [`database/ju_app_user_otps.sql`](./database/ju_app_user_otps.sql) before using OTP endpoints.
 
 `POST /api/verify-otp`
 
 ```json
-{ "phone": "+15551234567", "otp": "1234" }
+{ "email": "ari@example.com", "otp": 5837 }
 ```
 
-For an existing active account, successful verification returns a bearer token and user profile. For an unregistered phone it returns `verified: true`, `account_exists: false`, and no token so the client can continue registration.
+Send exactly one of `email` or `phone` and the four-digit numeric code returned by `/api/send-otp`. Codes expire after 10 minutes and may be used for up to five verification attempts. For an existing active account, successful verification returns a bearer token and user profile. For an unregistered identifier it returns `verified: true`, `account_exists: false`, and no token so the client can continue registration with the same code.
 
 ## Social login
 
@@ -136,7 +138,7 @@ Successful requests return the same bearer token and user structure as password 
 
 `POST /api/register`
 
-Provide at least one of `email` or `phone`. All other registration fields are optional. When registering with a phone number and no email address, include the temporary OTP `1234`.
+Provide at least one of `email` or `phone`. All other registration fields are optional. Phone-only registration requires the valid four-digit OTP returned by `/api/send-otp`.
 
 | Field | Type | Constraints |
 |---|---|---|
@@ -145,7 +147,7 @@ Provide at least one of `email` or `phone`. All other registration fields are op
 | `email` | string or `null` | Optional; valid email up to 190 characters; must be unique |
 | `phone` | string or `null` | Optional; 7–15 digits, optionally prefixed with `+`; must be unique |
 | `password` | string | Optional; if provided, 8–72 characters |
-| `otp` | string or integer | Required as `1234` when registering with phone only |
+| `otp` | integer or four-digit numeric string | Required for phone-only registration; must match an unexpired code for that phone |
 
 Optional profile fields:
 
@@ -178,16 +180,18 @@ Example request:
 }
 ```
 
-For phone-only registration, send `phone` and `otp: "1234"`; names and password may be omitted:
+For phone-only registration, send `phone` and the four-digit code returned by `/api/send-otp`; names and password may be omitted:
 
 ```json
 {
-  "phone": "+15551234567",
-  "otp": "1234"
+  "phone": "+15559876543",
+  "otp": 5837
 }
 ```
 
 Success response (`201 Created`):
+
+When running in a non-production environment, the response also includes a generated four-digit numeric `otp`, `"otp_delivery": "development_generated"`, and `otp_expires_in: 600` for testing. These fields are omitted in production. No OTP is actually emailed or texted.
 
 ```json
 {
@@ -196,10 +200,13 @@ Success response (`201 Created`):
   "token": "<64-character-token>",
   "token_type": "Bearer",
   "expires_at": "2030-01-31 12:00:00",
+  "otp": 5837,
+  "otp_delivery": "development_generated",
+  "otp_expires_in": 600,
   "user": {
     "id": 123,
     "email": "ari@example.com",
-    "phone": "+15551234567",
+    "phone": "+15559876543",
     "first_name": "Ari",
     "last_name": "Lee",
     "profile_thumbnail": null,
@@ -231,14 +238,16 @@ Email/password login accepts `email` (or `login`) and `password`:
 }
 ```
 
-Phone/OTP login accepts `phone` (or a phone number in `login`) and the temporary OTP `1234`:
+Phone/OTP login accepts `phone` (or a phone number in `login`) and the unexpired four-digit numeric code returned by `/api/send-otp`:
 
 ```json
 {
-  "phone": "+15551234567",
-  "otp": "1234"
+  "phone": "+15559876543",
+  "otp": 5837
 }
 ```
+
+Email OTP login also accepts `email` and the code returned by `/api/send-otp` in place of a password.
 
 `device_name` is optional.
 
@@ -268,7 +277,7 @@ Success response (`200 OK`):
 ```json
 {
   "success": true,
-  "profile_thumbnail": "https://example.com/uploads/app-users/avatar-0123456789abcdef0123456789abcdef.jpg"
+  "profile_thumbnail": "https://example.com/uploads/app-users/avatar-abcdefabcdefabcdefabcdefabcdefab.jpg"
 }
 ```
 
@@ -349,7 +358,7 @@ Requires a bearer token. Returns `200 OK`:
   "user": {
     "id": 123,
     "email": "ari@example.com",
-    "phone": "+15551234567",
+    "phone": "+15559876543",
     "first_name": "Ari",
     "last_name": "Lee",
     "profile_thumbnail": null,
@@ -769,7 +778,7 @@ Returns `200 OK`, with an empty `counsellors` array when no counsellors are veri
       "profile_thumbnail": "uploads/counsellors/profile-example.webp",
       "qualifications": "MSc Counselling",
       "email": "ari@example.com",
-      "phone": "+15551234567",
+      "phone": "+15559876543",
       "verifies": "Y",
       "biography": "A short counsellor biography.",
       "expertise": "Stress management, sleep",
