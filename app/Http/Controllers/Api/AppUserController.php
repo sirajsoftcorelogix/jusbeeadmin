@@ -87,9 +87,7 @@ class AppUserController extends Controller
         if ($phone === '' && $login !== '' && !str_contains($login, '@') && $request->input('otp') !== null) {
             $phone = $login;
         }
-        //debug
-        print_r($request->input('otp'));
-        print_r($request->input());
+    
         if ($phone !== '') {
             $normalizedPhone = $this->normalizePhone($phone);
             if (!$this->validPhone($normalizedPhone)) {
