@@ -58,15 +58,15 @@ class AppUserController extends Controller
             $password !== '' ? password_hash($password, PASSWORD_DEFAULT) : null,
             $profile
         );
-        $issued = $tokens->issue($id, $this->device($request));
+        //$issued = $tokens->issue($id, $this->device($request));
 
         $response = [
             'success' => true,
             'message' => 'Registration successful.',
-            'token' => $issued['token'],
-            'token_type' => 'Bearer',
-            'expires_at' => $issued['expires_at'],
-            'user' => $this->present($users->find($id)),
+            //'token' => $issued['token'],
+            //'token_type' => 'Bearer',
+            //'expires_at' => $issued['expires_at'],
+            //'user' => $this->present($users->find($id)),
         ];
         if ($this->otpDeliveryEnabled()) {
             $response['otp'] = (int) $otps->issue(
@@ -74,7 +74,7 @@ class AppUserController extends Controller
                 (string) ($input['phone'] ?? $input['email'])
             );
             $response['otp_delivery'] = 'development_generated';
-            $response['otp_expires_in'] = AppUserOtp::TTL_MINUTES * 60;
+            $response['otp_expires_in'] = AppUserOtp::TTL_MINUTES * 60 .' seconds';
         }
 
         return $this->json($response, 201);
@@ -219,7 +219,7 @@ class AppUserController extends Controller
             'message' => 'Generated OTP is available for testing; no email or SMS was sent.',
             'delivery' => 'development_generated',
             'identifier_type' => $identifierType,
-            'expires_in' => AppUserOtp::TTL_MINUTES * 60,
+            'expires_in' => AppUserOtp::TTL_MINUTES * 60 . ' seconds',
             'otp' => (int) $otp,
         ]);
     }
