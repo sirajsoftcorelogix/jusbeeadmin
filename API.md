@@ -37,9 +37,86 @@ Notification preference endpoints are `POST /api/Set_user_notification` and `GET
 | `GET` | `/api/fetch_user_notification` | App-user bearer token | Fetch notification preferences |
 | `POST` | `/api/register` | Public | Register and issue an access token |
 | `POST` | `/api/login` | Public | Log in and issue an access token |
+| `POST` | `/api/check-user` | Public | Check whether an email or phone is registered |
+| `POST` | `/api/send-otp` | Public | Get the temporary static phone OTP for testing |
+| `POST` | `/api/verify-otp` | Public | Verify a phone OTP and log in an existing account |
+| `POST` | `/api/social-login` | Public | Verify a Google or Apple ID token and log in |
 | `DELETE` | `/api/profile` | App-user bearer token | Permanently delete the authenticated user's account |
 | `POST` | `/api/app_user/avatar` | App-user bearer token | Upload or replace the authenticated user's avatar |
 | `GET` | `/api/app_user/stats` | App-user bearer token | Get the authenticated user's profile statistics |
+| `POST` | `/api/mood-log` | App-user bearer token | Save or replace the user's mood for a date |
+| `GET` | `/api/mood-analytics` | App-user bearer token | Get weekly mood distribution and monthly trends |
+| `GET` | `/api/mood-suggestions?mood={id}` | App-user bearer token | Get grouped activity suggestions for a mood |
+| `GET` | `/api/profile` | App-user bearer token | Get the authenticated user's profile |
+| `PUT` | `/api/profile` | App-user bearer token | Update profile fields or password |
+| `POST` | `/api/profile` | App-user bearer token | Same profile update operation |
+| `GET` | `/api/journal-log?type={type}` | App-user bearer token | List the authenticated user's entries of a type |
+| `POST` | `/api/journal-log` | App-user bearer token | Create a journal entry |
+| `GET` | `/api/media-categories/{slug}` | App-user bearer token | Get a category and its child categories |
+| `GET` | `/api/media-categories/{slug}/media` | App-user bearer token | List active media in a category |
+| `GET` | `/api/media/{slug}` | App-user bearer token | Get active media content by slug |
+| `GET` | `/api/text-content/category/{slug}` | App-user bearer token | List text content assigned to a category |
+| `GET` | `/api/text-content/{slug}` | App-user bearer token | Get text content details by slug |
+| `POST` | `/api/logout` | App-user bearer token | Revoke the current token |
+| `POST` | `/api/logout-all` | App-user bearer token | Revoke all tokens for the authenticated user |
+
+## Check user
+
+`POST /api/check-user`
+
+Provide exactly one email or phone. The response indicates whether that identifier is registered; it does not return account details.
+
+```json
+{ "email": "ari@example.com" }
+```
+
+```json
+{ "success": true, "identifier_type": "email", "exists": true }
+```
+
+## Send and verify phone OTP
+
+`POST /api/send-otp`
+
+Accepts `phone` and validates its format. SMS delivery is not configured: this endpoint uses the existing temporary static code and returns it for testing:
+
+```json
+{
+  "success": true,
+  "message": "Temporary static OTP is available for testing; no SMS was sent.",
+  "delivery": "development_static",
+  "otp": "1234"
+}
+```
+
+This static OTP is not suitable for production. Replace the test flow with an SMS provider before enabling real phone verification.
+
+`POST /api/verify-otp`
+
+```json
+{ "phone": "+15551234567", "otp": "1234" }
+```
+
+For an existing active account, successful verification returns a bearer token and user profile. For an unregistered phone it returns `verified: true`, `account_exists: false`, and no token so the client can continue registration.
+
+## Social login
+
+`POST /api/social-login`
+
+Accepts an OIDC `id_token` from Google or Apple. The server verifies its RS256 signature against the provider's public keys and checks issuer, expiry, audience, and verified email before logging in. A client-supplied email or social ID alone is not accepted. Existing provider identities are matched by the provider subject; a verified email may link an identity or create a new account on first login.
+
+Configure the provider client IDs as comma-separated values in `GOOGLE_CLIENT_IDS` and/or `APPLE_CLIENT_IDS` in the server environment. Apply [`database/ju_app_user_identities.sql`](./database/ju_app_user_identities.sql) before enabling social login.
+
+```json
+{
+  "provider": "google",
+  "id_token": "<provider-issued OIDC ID token>"
+}
+```
+
+Successful requests return the same bearer token and user structure as password login.
+
+<!--
 | `GET` | `/api/profile` | Bearer token | Get the authenticated user's profile |
 | `PUT` | `/api/profile` | Bearer token | Update profile fields or password |
 | `POST` | `/api/profile` | Bearer token | Same profile update operation |
@@ -52,6 +129,8 @@ Notification preference endpoints are `POST /api/Set_user_notification` and `GET
 | `GET` | `/api/text-content/{slug}` | Bearer token | Get text content details by slug |
 | `POST` | `/api/logout` | Bearer token | Revoke the current token |
 | `POST` | `/api/logout-all` | Bearer token | Revoke all tokens for the authenticated user |
+
+-->
 
 ## Register
 
@@ -208,6 +287,55 @@ Requires a bearer token. The journal streak counts consecutive days with at leas
   "habits_completed_count": 0
 }
 ```
+
+## Mood tracking and analytics
+
+Run [`database/mood_logs.sql`](./database/mood_logs.sql) before using the mood endpoints. All three endpoints require an app-user bearer token.
+
+### Save daily mood
+
+`POST /api/mood-log`
+
+Send a mood ID, a score from 1 to 5, and optional note/tags. `logged_on` is optional and defaults to the current server date. Only one entry is stored per user per date; saving the same date again replaces its mood, score, note, and tags.
+
+Supported `mood_id` values:
+
+| ID | Mood |
+|---|---|
+| `anxious_stressed` | Anxious / stressed |
+| `low_energy` | Low energy |
+| `natural` | Natural |
+| `calm` | Calm |
+| `happy_joyous` | Happy / Joyous |
+
+```json
+{
+  "mood_id": "calm",
+  "score": 4,
+  "note": "Felt more settled after a walk.",
+  "tags": ["walk", "rested"],
+  "logged_on": "2026-11-30"
+}
+```
+
+The endpoint returns the saved entry in `mood_log`, including decoded `tags` and the mood label.
+
+### Mood analytics
+
+`GET /api/mood-analytics`
+
+Returns each mood's entry count over the last seven calendar days (including today), plus monthly average scores and counts for the current and previous eleven calendar months. Empty months have `average_score: null` and `entries_count: 0`.
+
+### Mood suggestions
+
+`GET /api/mood-suggestions?mood={id}`
+
+Pass one of the supported mood IDs. The same complete activity list is returned for every mood, grouped by category:
+
+- **Write:** Daily journal, Gratitude journal, Reframe thoughts, Worry tree, Dream diary
+- **Breathe:** Calm breathing, Pranayama, Meditate
+- **Move:** Yoga, Riyaz
+- **Listen:** Sound of India track, Nature sound, Music, Noise generator, Poetry, Story
 
 ## Get profile
 

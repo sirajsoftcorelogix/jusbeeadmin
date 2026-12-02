@@ -8,8 +8,10 @@ use App\Core\Controller;
 use App\Core\Request;
 use App\Core\Response;
 use App\Models\AppUser;
+use App\Models\AppUserIdentity;
 use App\Models\AppUserToken;
 use App\Models\JournalLog;
+use App\Services\SocialIdentityVerifier;
 
 class AppUserController extends Controller
 {
@@ -30,15 +32,15 @@ class AppUserController extends Controller
         if (
             $input['email'] === null
             && $input['phone'] !== null
-            && !$this->validPhoneOtp($request->input('otp'))
+            && (!$this->staticOtpEnabled() || !$this->validPhoneOtp($request->input('otp')))
         ) {
-            $errors['otp'] = 'A valid OTP is required to register with a phone number.';
+            $errors['otp'] = 'A valid OTP is required to register with a phone number. Static OTP is available only in non-production environments.';
         } elseif (
             $input['phone'] !== null
             && $request->input('otp') !== null
-            && !$this->validPhoneOtp($request->input('otp'))
+            && (!$this->staticOtpEnabled() || !$this->validPhoneOtp($request->input('otp')))
         ) {
-            $errors['otp'] = 'The OTP is invalid.';
+            $errors['otp'] = 'The OTP is invalid or unavailable in this environment.';
         }
         if ($errors !== []) {
             return $this->fail('Validation failed.', 422, $errors);
@@ -77,7 +79,7 @@ class AppUserController extends Controller
             if (!$this->validPhone($normalizedPhone)) {
                 return $this->fail('Validation failed.', 422, ['phone' => 'Provide a valid phone number (7 to 15 digits).']);
             }
-            if (!$this->validPhoneOtp($request->input('otp'))) {
+            if (!$this->staticOtpEnabled() || !$this->validPhoneOtp($request->input('otp'))) {
                 return $this->fail('Invalid OTP.', 401);
             }
             $user = $users->findByPhone($normalizedPhone);
@@ -108,6 +110,174 @@ class AppUserController extends Controller
         return $this->json([
             'success' => true,
             'message' => 'Login successful.',
+            'token' => $issued['token'],
+            'token_type' => 'Bearer',
+            'expires_at' => $issued['expires_at'],
+            'user' => $this->present($users->find((int) $user['id'])),
+        ]);
+    }
+
+    public function checkUser(Request $request, AppUser $users): Response
+    {
+        $email = strtolower($this->string($request->input('email')));
+        $phone = $this->normalizePhone($this->string($request->input('phone')));
+        if (($email === '') === ($phone === '')) {
+            return $this->fail(
+                'Provide exactly one email or phone number.',
+                422,
+                ['identifier' => 'Provide exactly one of email or phone.']
+            );
+        }
+
+        if ($email !== '') {
+            if (filter_var($email, FILTER_VALIDATE_EMAIL) === false || strlen($email) > 190) {
+                return $this->fail('Validation failed.', 422, ['email' => 'Provide a valid email address.']);
+            }
+            $exists = $users->emailExists($email);
+            $identifierType = 'email';
+        } else {
+            if (!$this->validPhone($phone)) {
+                return $this->fail('Validation failed.', 422, ['phone' => 'Provide a valid phone number.']);
+            }
+            $exists = $users->phoneExists($phone);
+            $identifierType = 'phone';
+        }
+
+        return $this->json([
+            'success' => true,
+            'identifier_type' => $identifierType,
+            'exists' => $exists,
+        ]);
+    }
+
+    public function sendOtp(Request $request): Response
+    {
+        $phone = $this->normalizePhone($this->string($request->input('phone')));
+        if (!$this->validPhone($phone)) {
+            return $this->fail('Validation failed.', 422, ['phone' => 'Provide a valid phone number.']);
+        }
+        if (!$this->staticOtpEnabled()) {
+            return $this->fail('OTP delivery is not configured.', 503);
+        }
+
+        return $this->json([
+            'success' => true,
+            'message' => 'Temporary static OTP is available for testing; no SMS was sent.',
+            'delivery' => 'development_static',
+            'otp' => self::PHONE_OTP,
+        ]);
+    }
+
+    public function verifyOtp(
+        Request $request,
+        AppUser $users,
+        AppUserToken $tokens
+    ): Response {
+        $phone = $this->normalizePhone($this->string($request->input('phone')));
+        if (!$this->validPhone($phone)) {
+            return $this->fail('Validation failed.', 422, ['phone' => 'Provide a valid phone number.']);
+        }
+        if (!$this->staticOtpEnabled()) {
+            return $this->fail('OTP verification is not configured.', 503);
+        }
+        if (!$this->validPhoneOtp($request->input('otp'))) {
+            return $this->fail('Invalid OTP.', 401);
+        }
+
+        $user = $users->findByPhone($phone);
+        if ($user === null) {
+            return $this->json([
+                'success' => true,
+                'verified' => true,
+                'account_exists' => false,
+                'message' => 'Phone verified. Continue with registration.',
+            ]);
+        }
+        if ($user['status'] !== 'active') {
+            return $this->fail('This account is inactive.', 403);
+        }
+
+        $users->touchLogin((int) $user['id']);
+        $issued = $tokens->issue((int) $user['id'], $this->device($request));
+
+        return $this->json([
+            'success' => true,
+            'verified' => true,
+            'account_exists' => true,
+            'token' => $issued['token'],
+            'token_type' => 'Bearer',
+            'expires_at' => $issued['expires_at'],
+            'user' => $this->present($users->find((int) $user['id'])),
+        ]);
+    }
+
+    public function socialLogin(
+        Request $request,
+        AppUser $users,
+        AppUserToken $tokens,
+        AppUserIdentity $identities,
+        SocialIdentityVerifier $verifier
+    ): Response {
+        $provider = $request->input('provider');
+        $idToken = $request->input('id_token');
+        if (!is_string($provider) || !in_array($provider, ['google', 'apple'], true)) {
+            return $this->fail('Unsupported social login provider.', 422, [
+                'provider' => 'Allowed values: google, apple.',
+            ]);
+        }
+        if (!is_string($idToken) || trim($idToken) === '' || strlen($idToken) > 16384) {
+            return $this->fail('Validation failed.', 422, ['id_token' => 'A valid provider ID token is required.']);
+        }
+
+        try {
+            $claims = $verifier->verify($provider, $idToken);
+        } catch (\App\Services\IdentityProviderUnavailable $exception) {
+            error_log($exception->getMessage());
+
+            return $this->fail('Social login is temporarily unavailable.', 503);
+        }
+        if ($claims === null) {
+            return $this->fail('The provider ID token is invalid or expired.', 401);
+        }
+
+        $user = $identities->findUser($provider, $claims['sub']);
+        if ($user === null) {
+            $email = $claims['email'];
+            if ($email === null) {
+                return $this->fail('A verified email is required to create or link an account.', 422);
+            }
+
+            $user = $users->findByEmail($email);
+            if ($user === null) {
+                $name = trim((string) ($claims['name'] ?? ''));
+                $firstName = trim((string) ($claims['given_name'] ?? ''));
+                $lastName = trim((string) ($claims['family_name'] ?? ''));
+                if ($firstName === '' && $name !== '') {
+                    $parts = preg_split('/\s+/', $name, 2) ?: [];
+                    $firstName = $parts[0] ?? '';
+                    $lastName = $lastName !== '' ? $lastName : ($parts[1] ?? '');
+                }
+                $firstName = mb_substr($firstName !== '' ? $firstName : 'User', 0, 120);
+                $lastName = mb_substr($lastName, 0, 120);
+                $id = $users->create($firstName, $lastName, $email, null, null);
+                $user = $users->find($id);
+            }
+            if ($user === null) {
+                throw new \RuntimeException('Social account user could not be loaded.');
+            }
+
+            $identities->link((int) $user['id'], $provider, $claims['sub']);
+        }
+        if ($user['status'] !== 'active') {
+            return $this->fail('This account is inactive.', 403);
+        }
+
+        $users->touchLogin((int) $user['id']);
+        $issued = $tokens->issue((int) $user['id'], $this->device($request));
+
+        return $this->json([
+            'success' => true,
+            'message' => 'Social login successful.',
             'token' => $issued['token'],
             'token_type' => 'Bearer',
             'expires_at' => $issued['expires_at'],
@@ -450,6 +620,11 @@ class AppUserController extends Controller
     {
         return (is_string($otp) || is_int($otp))
             && hash_equals(self::PHONE_OTP, (string) $otp);
+    }
+
+    private function staticOtpEnabled(): bool
+    {
+        return in_array((string) config('app.env'), ['local', 'development', 'testing'], true);
     }
 
     private function deleteAvatar(mixed $path): void

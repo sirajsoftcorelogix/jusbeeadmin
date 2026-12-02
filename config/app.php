@@ -7,6 +7,14 @@ return [
     'env' => env('APP_ENV', 'production'),
     'debug' => filter_var(env('APP_DEBUG', false), FILTER_VALIDATE_BOOL),
     'url' => env('APP_URL', 'http://localhost'),
+    'google_client_ids' => array_values(array_filter(array_map(
+        'trim',
+        explode(',', (string) env('GOOGLE_CLIENT_IDS', ''))
+    ))),
+    'apple_client_ids' => array_values(array_filter(array_map(
+        'trim',
+        explode(',', (string) env('APPLE_CLIENT_IDS', ''))
+    ))),
     'view_path' => dirname(__DIR__) . '/views',
     'timezone' => 'UTC',
     'middleware' => [],
