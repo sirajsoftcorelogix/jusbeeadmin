@@ -30,6 +30,38 @@
         if (openButton) {
             const modal = document.querySelector(openButton.dataset.modalOpen);
             if (modal) {
+                const formSelector = openButton.dataset.modalResetForm;
+                if (formSelector) {
+                    const form = modal.querySelector(formSelector);
+                    if (form) {
+                        form.querySelectorAll("input, textarea, select").forEach((field) => {
+                            if (field.name === "_token" || field.type === "hidden") {
+                                return;
+                            }
+                            if (field.type === "checkbox" || field.type === "radio") {
+                                field.checked = false;
+                            } else if (field.tagName === "SELECT") {
+                                Array.from(field.options).forEach((option) => {
+                                    option.selected = false;
+                                });
+                            } else {
+                                field.value = "";
+                            }
+                        });
+                        form.action = openButton.dataset.formAction;
+                        form.querySelectorAll("[data-modal-edit-only], [data-modal-error]").forEach((element) => {
+                            element.hidden = true;
+                        });
+                        const submitButton = form.querySelector('button[type="submit"]');
+                        if (submitButton && openButton.dataset.submitLabel) {
+                            submitButton.textContent = openButton.dataset.submitLabel;
+                        }
+                    }
+                    const title = modal.querySelector(".modal-header h2");
+                    if (title && openButton.dataset.modalTitle) {
+                        title.textContent = openButton.dataset.modalTitle;
+                    }
+                }
                 showModal(modal);
             }
             return;

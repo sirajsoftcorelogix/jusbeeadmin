@@ -37,7 +37,15 @@ $e = static fn (mixed $value): string => htmlspecialchars((string) $value, ENT_Q
                     <div><h2>Text Content</h2><p><?= count($items) ?> items · <a href="<?= $e($baseUrl) ?>/content-categories">Manage Text Content Categories</a></p></div>
                     <div class="content-header-actions">
                         <span class="user-count"><?= count($items) ?> total</span>                        
-                        <button type="button" class="primary-button" data-modal-open="#textContentModal">Add text content</button>
+                        <button
+                            type="button"
+                            class="primary-button"
+                            data-modal-open="#textContentModal"
+                            data-modal-reset-form="#textContentForm"
+                            data-form-action="<?= $e($contentUrl) ?>"
+                            data-modal-title="New Text Content"
+                            data-submit-label="Create Text Content"
+                        >Add text content</button>
                     </div>
                 </div>
                 <?php if ($notice !== null): ?><p class="form-success" role="status"><?= $e($notice) ?></p><?php endif; ?>
@@ -85,8 +93,8 @@ $e = static fn (mixed $value): string => htmlspecialchars((string) $value, ENT_Q
                 </section>
 
                 <?php ob_start(); ?>
-                    <?php if ($error !== null): ?><p class="form-error" role="alert"><?= $e($error) ?></p><?php endif; ?>
-                    <form method="POST" action="<?= $e($contentUrl) ?><?= $editing ? '/' . (int) $editingContent['id'] . '/update' : '' ?>" class="user-form content-form" enctype="multipart/form-data">
+                    <?php if ($error !== null): ?><p class="form-error" role="alert" data-modal-error><?= $e($error) ?></p><?php endif; ?>
+                    <form id="textContentForm" method="POST" action="<?= $e($contentUrl) ?><?= $editing ? '/' . (int) $editingContent['id'] . '/update' : '' ?>" class="user-form content-form" enctype="multipart/form-data">
                             <?= $csrfField ?>
                             <label for="title">Title</label>
                             <input id="title" name="title" type="text" maxlength="255" value="<?= $e($formValues['title'] ?? '') ?>" required>
@@ -105,7 +113,7 @@ $e = static fn (mixed $value): string => htmlspecialchars((string) $value, ENT_Q
                             <input id="thumb_nail" name="thumb_nail" type="file" accept=".webp,.jpg,.jpeg,image/webp,image/jpeg">
                             <p class="field-hint">WebP or JPEG; max 100 MB.</p>
                             <?php if ($editing && !empty($editingContent['thumb_nail'])): ?>
-                                <p class="field-hint">
+                                <p class="field-hint" data-modal-edit-only>
                                     Current: <a href="<?= $e($baseUrl . '/' . $editingContent['thumb_nail']) ?>" target="_blank" rel="noopener noreferrer"><?= $e(basename((string) $editingContent['thumb_nail'])) ?></a>
                                     <label><input type="checkbox" name="remove_thumb_nail" value="1"> Remove</label>
                                 </p>
@@ -130,6 +138,6 @@ $e = static fn (mixed $value): string => htmlspecialchars((string) $value, ENT_Q
             </main>
         </div>
     </div>
-    <script src="<?= $e($baseUrl) ?>/assets/js/dashboard.js?v=text-content-modal-1"></script>
+    <script src="<?= $e($baseUrl) ?>/assets/js/dashboard.js?v=text-content-modal-2"></script>
 </body>
 </html>
