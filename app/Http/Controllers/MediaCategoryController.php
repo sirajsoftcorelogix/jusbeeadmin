@@ -168,8 +168,8 @@ class MediaCategoryController extends Controller
         if ($input['sort_order'] < 0 || $input['sort_order'] > 4294967295) {
             return 'Sort order must be a whole number between 0 and 4,294,967,295.';
         }
-        if (preg_match('/^[a-z0-9]+(?:-[a-z0-9]+)*$/', $input['slug']) !== 1 || strlen($input['slug']) > 160) {
-            return 'Slug may contain only lowercase letters, numbers, and hyphens (max 160 characters).';
+        if (preg_match('/^[a-z0-9_]+(?:-[a-z0-9_]+)*$/', $input['slug']) !== 1 || strlen($input['slug']) > 160) {
+            return 'Slug may contain only lowercase letters, numbers, hyphens, and underscores (max 160 characters).';
         }
         if ($categories->slugExists($input['slug'], $excludeId)) {
             return 'A category with this slug already exists.';
