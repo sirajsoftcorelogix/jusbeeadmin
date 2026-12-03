@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 $editing = is_array($editingCategory);
 $formValues = array_merge($editing ? $editingCategory : [], $old);
+$filteredCategories = is_array($filteredCategories ?? null) ? $filteredCategories : $categories;
+$search = (string) ($search ?? '');
 $e = static fn (mixed $value): string => htmlspecialchars((string) $value, ENT_QUOTES, 'UTF-8');
 $parentId = (string) ($formValues['parent_id'] ?? '');
 ?>
@@ -34,7 +36,7 @@ $parentId = (string) ($formValues['parent_id'] ?? '');
             </header>
             <main class="dashboard-content">
                 <div class="content-header">
-                    <div><h2>Categories</h2><p><?= count($categories) ?> categories</p></div>
+                    <div><h2>Categories</h2><p><?= count($filteredCategories) ?><?= $search !== '' ? ' of ' . count($categories) : '' ?> categories</p></div>
                 </div>
                 <?php if ($error !== null): ?><p class="form-error" role="alert"><?= $e($error) ?></p><?php endif; ?>
                 <?php if ($notice !== null): ?><p class="form-success" role="status"><?= $e($notice) ?></p><?php endif; ?>
@@ -42,10 +44,11 @@ $parentId = (string) ($formValues['parent_id'] ?? '');
                     <section class="panel content-form-panel">
                         <div class="panel-header">
                             <h2><?= $editing ? 'Edit category' : 'New category' ?></h2>
-                            <?php if ($editing): ?><a class="panel-link" href="<?= $e($categoriesUrl) ?>">Cancel</a><?php endif; ?>
+                            <?php if ($editing): ?><a class="panel-link" href="<?= $e($categoriesUrl) ?><?= $search !== '' ? '?' . http_build_query(['search' => $search]) : '' ?>">Cancel</a><?php endif; ?>
                         </div>
                         <form method="POST" action="<?= $e($categoriesUrl) ?><?= $editing ? '/' . (int) $editingCategory['category_id'] . '/update' : '' ?>" class="user-form content-form">
                             <?= $csrfField ?>
+                            <?php if ($search !== ''): ?><input type="hidden" name="search" value="<?= $e($search) ?>"><?php endif; ?>
                             <label for="category_name">Category name</label>
                             <input id="category_name" name="category_name" type="text" maxlength="255" value="<?= $e($formValues['category_name'] ?? '') ?>" required>
 
@@ -68,15 +71,24 @@ $parentId = (string) ($formValues['parent_id'] ?? '');
                         </form>
                     </section>
                     <section class="panel content-pages-panel">
-                        <div class="panel-header"><div><h2>All categories</h2><p>Categories assigned to media are also removed from their mappings when deleted.</p></div></div>
+                        <div class="panel-header content-pages-header">
+                            <div><h2>All categories</h2><p>Categories assigned to media are also removed from their mappings when deleted.</p></div>
+                            <form method="GET" action="<?= $e($categoriesUrl) ?>" class="user-filters">
+                                <?php if ($editing): ?><input type="hidden" name="edit" value="<?= (int) $editingCategory['category_id'] ?>"><?php endif; ?>
+                                <label class="visually-hidden" for="categorySearch">Search categories</label>
+                                <input id="categorySearch" type="search" name="search" value="<?= $e($search) ?>" placeholder="Name, slug, description">
+                                <button type="submit" class="secondary-button">Search</button>
+                                <?php if ($search !== ''): ?><a class="text-action" href="<?= $e($categoriesUrl) ?><?= $editing ? '?edit=' . (int) $editingCategory['category_id'] : '' ?>">Clear</a><?php endif; ?>
+                            </form>
+                        </div>
                         <div class="table-wrap">
                             <table class="data-table content-table">
                                 <thead><tr><th>Category</th><th>Parent</th><th>Slug</th><th>Updated by</th><th>Updated</th><th><span class="visually-hidden">Actions</span></th></tr></thead>
                                 <tbody>
-                                <?php if ($categories === []): ?>
-                                    <tr><td colspan="6" class="empty-state">No categories found.</td></tr>
+                                <?php if ($filteredCategories === []): ?>
+                                    <tr><td colspan="6" class="empty-state"><?= $search !== '' ? 'No categories match your search.' : 'No categories found.' ?></td></tr>
                                 <?php else: ?>
-                                    <?php foreach ($categories as $category): ?>
+                                    <?php foreach ($filteredCategories as $category): ?>
                                         <tr>
                                             <td><strong class="content-page-title"><?= $e($category['category_name']) ?></strong></td>
                                             <td><?= $e($category['parent_name'] ?? '—') ?></td>
@@ -84,8 +96,8 @@ $parentId = (string) ($formValues['parent_id'] ?? '');
                                             <td><?= $e($category['updated_by_name'] ?? '') ?></td>
                                             <td class="content-date"><?= $e(date('M j, Y', strtotime((string) $category['updated_date_time']))) ?></td>
                                             <td class="user-actions content-actions">
-                                                <a class="text-action" href="<?= $e($categoriesUrl) ?>?edit=<?= (int) $category['category_id'] ?>">Edit</a>
-                                                <form method="POST" action="<?= $e($categoriesUrl) ?>/<?= (int) $category['category_id'] ?>/delete" data-confirm="Delete this category and its media mappings?">
+                                                <a class="text-action" href="<?= $e($categoriesUrl) ?>?<?= http_build_query(array_filter(['edit' => (int) $category['category_id'], 'search' => $search])) ?>">Edit</a>
+                                                <form method="POST" action="<?= $e($categoriesUrl) ?>/<?= (int) $category['category_id'] ?>/delete<?= $search !== '' ? '?' . http_build_query(['search' => $search]) : '' ?>" data-confirm="Delete this category and its media mappings?">
                                                     <?= $csrfField ?>
                                                     <button type="submit" class="text-action is-danger">Delete</button>
                                                 </form>

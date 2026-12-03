@@ -16,6 +16,7 @@ class MediaCategoryController extends Controller
 {
     public function index(Request $request, Csrf $csrf, MediaCategory $categories): Response
     {
+        $search = trim((string) $request->query('search', ''));
         $editing = null;
         $editId = filter_var($request->query('edit'), FILTER_VALIDATE_INT);
         if ($editId !== false && $editId > 0) {
@@ -35,6 +36,7 @@ class MediaCategoryController extends Controller
         return $this->renderIndex($csrf, $categories, [
             'editingCategory' => $editing,
             'notice' => $notice,
+            'search' => $search,
         ]);
     }
 
@@ -43,13 +45,17 @@ class MediaCategoryController extends Controller
         $input = $this->input($request);
         $error = $this->validateInput($input, $categories);
         if ($error !== null) {
-            return $this->renderIndex($csrf, $categories, ['error' => $error, 'old' => $input]);
+            return $this->renderIndex($csrf, $categories, [
+                'error' => $error,
+                'old' => $input,
+                'search' => $this->string($request->input('search')),
+            ]);
         }
 
         $input['updated_by'] = (int) $session->get('admin_id');
         $categories->create($input);
 
-        return $this->redirect($this->categoriesUrl() . '?notice=created');
+        return $this->redirectAfterSave('created', $this->string($request->input('search')));
     }
 
     public function update(
@@ -72,16 +78,17 @@ class MediaCategoryController extends Controller
                 'editingCategory' => $category,
                 'error' => $error,
                 'old' => $input,
+                'search' => $this->string($request->input('search')),
             ]);
         }
 
         $input['updated_by'] = (int) $session->get('admin_id');
         $categories->update($categoryId, $input);
 
-        return $this->redirect($this->categoriesUrl() . '?notice=saved');
+        return $this->redirectAfterSave('saved', $this->string($request->input('search')));
     }
 
-    public function destroy(string $id, MediaCategory $categories): Response
+    public function destroy(string $id, Request $request, MediaCategory $categories): Response
     {
         $categoryId = $this->categoryId($id);
         if ($categories->find($categoryId) === null) {
@@ -89,7 +96,7 @@ class MediaCategoryController extends Controller
         }
         $categories->delete($categoryId);
 
-        return $this->redirect($this->categoriesUrl() . '?notice=deleted');
+        return $this->redirectAfterSave('deleted', trim((string) $request->query('search', '')));
     }
 
     private function input(Request $request): array
@@ -142,12 +149,16 @@ class MediaCategoryController extends Controller
 
     private function renderIndex(Csrf $csrf, MediaCategory $categories, array $options = []): Response
     {
+        $search = trim((string) ($options['search'] ?? ''));
+
         return $this->view('media_categories.index', [
             'appName' => (string) config('app.name'),
             'baseUrl' => rtrim((string) config('app.url'), '/'),
             'categoriesUrl' => $this->categoriesUrl(),
             'csrfField' => $csrf->field(),
             'categories' => $categories->all(),
+            'filteredCategories' => $categories->search($search),
+            'search' => $search,
             'editingCategory' => $options['editingCategory'] ?? null,
             'error' => $options['error'] ?? null,
             'notice' => $options['notice'] ?? null,
@@ -158,6 +169,21 @@ class MediaCategoryController extends Controller
     private function categoriesUrl(): string
     {
         return rtrim((string) config('app.url'), '/') . '/media-categories';
+    }
+
+    private function redirectAfterSave(string $notice, string $search): Response
+    {
+        $query = ['notice' => $notice];
+        if ($search !== '') {
+            $query['search'] = $search;
+        }
+
+        return $this->redirect($this->categoriesUrl() . '?' . http_build_query($query));
+    }
+
+    private function string(mixed $value): string
+    {
+        return is_string($value) ? trim($value) : '';
     }
 
     private function categoryId(string $id): int

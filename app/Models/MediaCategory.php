@@ -23,6 +23,34 @@ class MediaCategory extends Model
         return $statement->fetchAll();
     }
 
+    public function search(string $term = ''): array
+    {
+        $sql = "SELECT category.*, parent.category_name AS parent_name, editor.name AS updated_by_name
+                FROM {$this->table} category
+                LEFT JOIN {$this->table} parent ON parent.category_id = category.parent_id
+                LEFT JOIN ju_users editor ON editor.id = category.updated_by";
+        $parameters = [];
+        if ($term !== '') {
+            $sql .= ' WHERE category.category_name LIKE :category_name
+                      OR category.slug LIKE :slug
+                      OR category.description LIKE :description
+                      OR parent.category_name LIKE :parent_name';
+            $searchTerm = '%' . $term . '%';
+            $parameters = [
+                'category_name' => $searchTerm,
+                'slug' => $searchTerm,
+                'description' => $searchTerm,
+                'parent_name' => $searchTerm,
+            ];
+        }
+        $sql .= ' ORDER BY category.category_name ASC, category.category_id ASC';
+
+        $statement = $this->db->connection()->prepare($sql);
+        $statement->execute($parameters);
+
+        return $statement->fetchAll();
+    }
+
     public function find(int|string $id): ?array
     {
         $statement = $this->db->connection()->prepare(
