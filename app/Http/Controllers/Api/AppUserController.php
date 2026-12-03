@@ -108,7 +108,7 @@ class AppUserController extends Controller
             $email = strtolower($this->string($request->input('email', $login)));
             $password = $this->string($request->input('password'));
             if ($email === '') {
-                return $this->fail('Validation failed.', 422, ['login' => 'Email and password are required.']);
+                return $this->fail('Validation failed.', 422, ['login' => 'Email/Phone and password/OTP are required.']);
             }
             if ($request->input('otp') !== null) {
                 $otp = $this->otpValue($request->input('otp'));
@@ -124,7 +124,7 @@ class AppUserController extends Controller
                 }
             } else {
                 if ($password === '') {
-                    return $this->fail('Validation failed.', 422, ['login' => 'Email and password are required.']);
+                    return $this->fail('Validation failed.', 422, ['login' => 'Email/Phone and password/OTP are required.']);
                 }
                 $user = $users->findByEmail($email);
 
