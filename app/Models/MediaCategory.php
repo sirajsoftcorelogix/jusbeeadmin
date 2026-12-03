@@ -17,7 +17,7 @@ class MediaCategory extends Model
              FROM {$this->table} category
              LEFT JOIN {$this->table} parent ON parent.category_id = category.parent_id
              LEFT JOIN ju_users editor ON editor.id = category.updated_by
-             ORDER BY category.category_name ASC, category.category_id ASC"
+             ORDER BY category.sort_order ASC, category.category_name ASC, category.category_id ASC"
         );
 
         return $statement->fetchAll();
@@ -43,7 +43,7 @@ class MediaCategory extends Model
                 'parent_name' => $searchTerm,
             ];
         }
-        $sql .= ' ORDER BY category.category_name ASC, category.category_id ASC';
+        $sql .= ' ORDER BY category.sort_order ASC, category.category_name ASC, category.category_id ASC';
 
         $statement = $this->db->connection()->prepare($sql);
         $statement->execute($parameters);
@@ -81,11 +81,11 @@ class MediaCategory extends Model
         }
 
         $statement = $this->db->connection()->prepare(
-            "SELECT category_id, category_name, description, slug, parent_id,
+            "SELECT category_id, category_name, description, slug, parent_id, thumbnail, sort_order,
                     added_date_time, updated_date_time
              FROM {$this->table}
              WHERE parent_id = :parent_id
-             ORDER BY category_name ASC, category_id ASC"
+             ORDER BY sort_order ASC, category_name ASC, category_id ASC"
         );
         $statement->execute(['parent_id' => $category['category_id']]);
         $category['children'] = $statement->fetchAll();
@@ -160,8 +160,8 @@ class MediaCategory extends Model
     public function create(array $fields): void
     {
         $statement = $this->db->connection()->prepare(
-            "INSERT INTO {$this->table} (category_name, description, slug, parent_id, updated_by)
-             VALUES (:category_name, :description, :slug, :parent_id, :updated_by)"
+            "INSERT INTO {$this->table} (category_name, description, slug, parent_id, sort_order, thumbnail, updated_by)
+             VALUES (:category_name, :description, :slug, :parent_id, :sort_order, :thumbnail, :updated_by)"
         );
         $statement->execute($fields);
     }
@@ -171,7 +171,8 @@ class MediaCategory extends Model
         $statement = $this->db->connection()->prepare(
             "UPDATE {$this->table}
              SET category_name = :category_name, description = :description,
-                 slug = :slug, parent_id = :parent_id, updated_by = :updated_by
+                 slug = :slug, parent_id = :parent_id, sort_order = :sort_order,
+                 thumbnail = :thumbnail, updated_by = :updated_by
              WHERE category_id = :category_id"
         );
         $statement->execute($fields + ['category_id' => $id]);

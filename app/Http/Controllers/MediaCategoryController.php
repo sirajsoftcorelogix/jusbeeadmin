@@ -14,6 +14,8 @@ use App\Models\MediaCategory;
 
 class MediaCategoryController extends Controller
 {
+    private const MAX_THUMBNAIL_BYTES = 104857600;
+
     public function index(Request $request, Csrf $csrf, MediaCategory $categories): Response
     {
         $search = trim((string) $request->query('search', ''));
@@ -52,8 +54,23 @@ class MediaCategoryController extends Controller
             ]);
         }
 
+        [$thumbnail, $uploadError] = $this->handleThumbnail($request, null);
+        if ($uploadError !== null) {
+            return $this->renderIndex($csrf, $categories, [
+                'error' => $uploadError,
+                'old' => $input,
+                'search' => $this->string($request->input('search')),
+            ]);
+        }
+
+        $input['thumbnail'] = $thumbnail;
         $input['updated_by'] = (int) $session->get('admin_id');
-        $categories->create($input);
+        try {
+            $categories->create($input);
+        } catch (\Throwable $error) {
+            $this->deleteThumbnail($thumbnail);
+            throw $error;
+        }
 
         return $this->redirectAfterSave('created', $this->string($request->input('search')));
     }
@@ -82,8 +99,29 @@ class MediaCategoryController extends Controller
             ]);
         }
 
+        [$thumbnail, $uploadError] = $this->handleThumbnail($request, $category['thumbnail'] ?? null);
+        if ($uploadError !== null) {
+            return $this->renderIndex($csrf, $categories, [
+                'editingCategory' => $category,
+                'error' => $uploadError,
+                'old' => $input,
+                'search' => $this->string($request->input('search')),
+            ]);
+        }
+
+        $input['thumbnail'] = $thumbnail;
         $input['updated_by'] = (int) $session->get('admin_id');
-        $categories->update($categoryId, $input);
+        try {
+            $categories->update($categoryId, $input);
+        } catch (\Throwable $error) {
+            if ($thumbnail !== ($category['thumbnail'] ?? null)) {
+                $this->deleteThumbnail($thumbnail);
+            }
+            throw $error;
+        }
+        if ($thumbnail !== ($category['thumbnail'] ?? null)) {
+            $this->deleteThumbnail($category['thumbnail'] ?? null);
+        }
 
         return $this->redirectAfterSave('saved', $this->string($request->input('search')));
     }
@@ -91,10 +129,12 @@ class MediaCategoryController extends Controller
     public function destroy(string $id, Request $request, MediaCategory $categories): Response
     {
         $categoryId = $this->categoryId($id);
-        if ($categories->find($categoryId) === null) {
+        $category = $categories->find($categoryId);
+        if ($category === null) {
             throw new HttpException(404, 'Media category not found.');
         }
         $categories->delete($categoryId);
+        $this->deleteThumbnail($category['thumbnail'] ?? null);
 
         return $this->redirectAfterSave('deleted', trim((string) $request->query('search', '')));
     }
@@ -109,12 +149,14 @@ class MediaCategoryController extends Controller
             $validated = filter_var($parentId, FILTER_VALIDATE_INT);
             $parentId = $validated !== false && $validated > 0 ? $validated : -1;
         }
+        $sortOrder = filter_var($request->input('sort_order', '0'), FILTER_VALIDATE_INT);
 
         return [
             'category_name' => $text($request->input('category_name')),
             'description' => $text($request->input('description')) ?: null,
             'slug' => strtolower($text($request->input('slug'))),
             'parent_id' => $parentId,
+            'sort_order' => $sortOrder !== false ? $sortOrder : -1,
         ];
     }
 
@@ -122,6 +164,9 @@ class MediaCategoryController extends Controller
     {
         if ($input['category_name'] === '' || mb_strlen($input['category_name']) > 255) {
             return 'Category name is required and must be 255 characters or fewer.';
+        }
+        if ($input['sort_order'] < 0 || $input['sort_order'] > 4294967295) {
+            return 'Sort order must be a whole number between 0 and 4,294,967,295.';
         }
         if (preg_match('/^[a-z0-9]+(?:-[a-z0-9]+)*$/', $input['slug']) !== 1 || strlen($input['slug']) > 160) {
             return 'Slug may contain only lowercase letters, numbers, and hyphens (max 160 characters).';
@@ -145,6 +190,58 @@ class MediaCategoryController extends Controller
         }
 
         return null;
+    }
+
+    private function handleThumbnail(Request $request, ?string $existing): array
+    {
+        $thumbnail = $request->input('remove_thumbnail') === '1' ? null : $existing;
+        $file = $request->file('thumbnail');
+        if ($file === null || (int) ($file['error'] ?? UPLOAD_ERR_NO_FILE) === UPLOAD_ERR_NO_FILE) {
+            return [$thumbnail, null];
+        }
+
+        $errorCode = (int) ($file['error'] ?? UPLOAD_ERR_NO_FILE);
+        if ($errorCode === UPLOAD_ERR_INI_SIZE || $errorCode === UPLOAD_ERR_FORM_SIZE) {
+            return [$existing, 'Thumbnail exceeds the server upload limit.'];
+        }
+        if ($errorCode !== UPLOAD_ERR_OK || !is_uploaded_file($file['tmp_name'])) {
+            return [$existing, 'Thumbnail upload failed.'];
+        }
+        if ((int) $file['size'] > self::MAX_THUMBNAIL_BYTES) {
+            return [$existing, 'Thumbnail must be 100 MB or smaller.'];
+        }
+
+        $extension = strtolower(pathinfo((string) $file['name'], PATHINFO_EXTENSION));
+        $mime = (string) (new \finfo(FILEINFO_MIME_TYPE))->file($file['tmp_name']);
+        $valid = ($extension === 'webp' && $mime === 'image/webp')
+            || (in_array($extension, ['jpg', 'jpeg'], true) && $mime === 'image/jpeg');
+        if (!$valid) {
+            return [$existing, 'Thumbnail must be a WebP or JPEG image.'];
+        }
+
+        $directory = dirname(__DIR__, 3) . '/public/uploads/media-categories';
+        if (!is_dir($directory) && !mkdir($directory, 0775, true) && !is_dir($directory)) {
+            return [$existing, 'Unable to create category thumbnail upload directory.'];
+        }
+
+        $name = 'thumbnail-' . bin2hex(random_bytes(12)) . '.' . $extension;
+        if (!move_uploaded_file($file['tmp_name'], $directory . '/' . $name)) {
+            return [$existing, 'Thumbnail upload failed.'];
+        }
+
+        return ['uploads/media-categories/' . $name, null];
+    }
+
+    private function deleteThumbnail(mixed $path): void
+    {
+        if (!is_string($path) || preg_match('#^uploads/media-categories/[A-Za-z0-9._-]+$#', $path) !== 1) {
+            return;
+        }
+
+        $fullPath = dirname(__DIR__, 3) . '/public/' . $path;
+        if (is_file($fullPath) && !unlink($fullPath)) {
+            error_log("Unable to remove media category thumbnail: {$fullPath}");
+        }
     }
 
     private function renderIndex(Csrf $csrf, MediaCategory $categories, array $options = []): Response

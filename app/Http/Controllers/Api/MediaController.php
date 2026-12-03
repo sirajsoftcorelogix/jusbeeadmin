@@ -21,10 +21,12 @@ class MediaController extends Controller
 
         $category['category_id'] = (int) $category['category_id'];
         $category['parent_id'] = $category['parent_id'] !== null ? (int) $category['parent_id'] : null;
+        $category['sort_order'] = (int) $category['sort_order'];
         $category['children'] = array_map(
             static function (array $child): array {
                 $child['category_id'] = (int) $child['category_id'];
                 $child['parent_id'] = $child['parent_id'] !== null ? (int) $child['parent_id'] : null;
+                $child['sort_order'] = (int) $child['sort_order'];
 
                 return $child;
             },
@@ -52,6 +54,8 @@ class MediaController extends Controller
                 'category_id' => (int) $category['category_id'],
                 'category_name' => $category['category_name'],
                 'slug' => $category['slug'],
+                'thumbnail' => $category['thumbnail'] ?? null,
+                'sort_order' => (int) $category['sort_order'],
             ],
             'media' => $media,
         ]);
@@ -81,6 +85,8 @@ class MediaController extends Controller
                 'category_id' => (int) $category['category_id'],
                 'category_name' => $category['category_name'],
                 'slug' => $category['slug'],
+                'thumbnail' => $category['thumbnail'] ?? null,
+                'sort_order' => (int) $category['sort_order'],
             ],
             'media' => $media,
         ]);

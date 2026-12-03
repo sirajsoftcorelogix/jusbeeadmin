@@ -4,10 +4,13 @@ CREATE TABLE IF NOT EXISTS Media_Categories (
     description TEXT NULL,
     slug VARCHAR(160) NOT NULL UNIQUE,
     parent_id BIGINT UNSIGNED NULL,
+    sort_order INT UNSIGNED NOT NULL DEFAULT 0,
+    thumbnail VARCHAR(500) NULL,
     updated_by BIGINT UNSIGNED NULL,
     added_date_time TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
     updated_date_time TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
     INDEX idx_media_categories_parent (parent_id),
+    INDEX idx_media_categories_sort_order (sort_order),
     INDEX idx_media_categories_updated_by (updated_by),
     CONSTRAINT fk_media_categories_parent FOREIGN KEY (parent_id) REFERENCES Media_Categories (category_id) ON DELETE SET NULL,
     CONSTRAINT fk_media_categories_updated_by FOREIGN KEY (updated_by) REFERENCES ju_users (id) ON DELETE SET NULL

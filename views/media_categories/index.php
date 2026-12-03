@@ -46,7 +46,7 @@ $parentId = (string) ($formValues['parent_id'] ?? '');
                             <h2><?= $editing ? 'Edit category' : 'New category' ?></h2>
                             <?php if ($editing): ?><a class="panel-link" href="<?= $e($categoriesUrl) ?><?= $search !== '' ? '?' . http_build_query(['search' => $search]) : '' ?>">Cancel</a><?php endif; ?>
                         </div>
-                        <form method="POST" action="<?= $e($categoriesUrl) ?><?= $editing ? '/' . (int) $editingCategory['category_id'] . '/update' : '' ?>" class="user-form content-form">
+                        <form method="POST" action="<?= $e($categoriesUrl) ?><?= $editing ? '/' . (int) $editingCategory['category_id'] . '/update' : '' ?>" class="user-form content-form" enctype="multipart/form-data">
                             <?= $csrfField ?>
                             <?php if ($search !== ''): ?><input type="hidden" name="search" value="<?= $e($search) ?>"><?php endif; ?>
                             <label for="category_name">Category name</label>
@@ -67,6 +67,19 @@ $parentId = (string) ($formValues['parent_id'] ?? '');
 
                             <label for="description">Description</label>
                             <textarea id="description" name="description" rows="5"><?= $e($formValues['description'] ?? '') ?></textarea>
+
+                            <label for="sort_order">Sort order</label>
+                            <input id="sort_order" name="sort_order" type="number" min="0" max="4294967295" step="1" value="<?= $e($formValues['sort_order'] ?? '0') ?>" required>
+
+                            <label for="thumbnail">Thumbnail</label>
+                            <input id="thumbnail" name="thumbnail" type="file" accept=".webp,.jpg,.jpeg,image/webp,image/jpeg">
+                            <p class="field-hint">WebP or JPEG; max 100 MB.</p>
+                            <?php if ($editing && !empty($editingCategory['thumbnail'])): ?>
+                                <p class="field-hint">
+                                    Current: <a href="<?= $e($baseUrl . '/' . $editingCategory['thumbnail']) ?>" target="_blank" rel="noopener noreferrer"><?= $e(basename((string) $editingCategory['thumbnail'])) ?></a>
+                                    <label><input type="checkbox" name="remove_thumbnail" value="1"> Remove</label>
+                                </p>
+                            <?php endif; ?>
                             <button type="submit" class="primary-button"><?= $editing ? 'Save changes' : 'Create category' ?></button>
                         </form>
                     </section>
@@ -83,16 +96,18 @@ $parentId = (string) ($formValues['parent_id'] ?? '');
                         </div>
                         <div class="table-wrap">
                             <table class="data-table content-table">
-                                <thead><tr><th>Category</th><th>Parent</th><th>Slug</th><th>Updated by</th><th>Updated</th><th><span class="visually-hidden">Actions</span></th></tr></thead>
+                                <thead><tr><th>Category</th><th>Thumbnail</th><th>Parent</th><th>Slug</th><th>Sort order</th><th>Updated by</th><th>Updated</th><th><span class="visually-hidden">Actions</span></th></tr></thead>
                                 <tbody>
                                 <?php if ($filteredCategories === []): ?>
-                                    <tr><td colspan="6" class="empty-state"><?= $search !== '' ? 'No categories match your search.' : 'No categories found.' ?></td></tr>
+                                    <tr><td colspan="8" class="empty-state"><?= $search !== '' ? 'No categories match your search.' : 'No categories found.' ?></td></tr>
                                 <?php else: ?>
                                     <?php foreach ($filteredCategories as $category): ?>
                                         <tr>
                                             <td><strong class="content-page-title"><?= $e($category['category_name']) ?></strong></td>
+                                            <td><?php if (!empty($category['thumbnail'])): ?><a href="<?= $e($baseUrl . '/' . $category['thumbnail']) ?>" target="_blank" rel="noopener noreferrer">View thumbnail</a><?php else: ?>—<?php endif; ?></td>
                                             <td><?= $e($category['parent_name'] ?? '—') ?></td>
                                             <td><?= $e($category['slug']) ?></td>
+                                            <td><?= (int) $category['sort_order'] ?></td>
                                             <td><?= $e($category['updated_by_name'] ?? '') ?></td>
                                             <td class="content-date"><?= $e(date('M j, Y', strtotime((string) $category['updated_date_time']))) ?></td>
                                             <td class="user-actions content-actions">
