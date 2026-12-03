@@ -53,7 +53,7 @@ $parentId = (string) ($formValues['parent_id'] ?? '');
                             <input id="category_name" name="category_name" type="text" maxlength="255" value="<?= $e($formValues['category_name'] ?? '') ?>" required>
 
                             <label for="slug">Slug</label>
-                            <input id="slug" name="slug" type="text" maxlength="160" pattern="[a-z0-9]+(-[a-z0-9]+)*" value="<?= $e($formValues['slug'] ?? '') ?>" required>
+                            <input id="slug" name="slug" type="text" maxlength="160" pattern="[a-z0-9_]+(-[a-z0-9_]+)*" value="<?= $e($formValues['slug'] ?? '') ?>" required>
 
                             <label for="parent_id">Parent category</label>
                             <select id="parent_id" name="parent_id">
