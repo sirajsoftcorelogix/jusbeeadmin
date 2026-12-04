@@ -510,7 +510,7 @@ class AppUserController extends Controller
 
         $users->update($id, $changes);
         if (isset($changes['password'])) {
-            $tokens->revokeAllForUser($id, (int) $request->attribute('api_token')['id']);
+            $tokens->revokeAllForUser($id);
         }
 
         return $this->json([

@@ -25,7 +25,7 @@ All responses are JSON. Protected endpoints require the bearer token returned by
 Authorization: Bearer <token>
 ```
 
-Tokens are 64-character hexadecimal strings, are valid for 30 days, and are stored server-side as hashes. An inactive account cannot use protected endpoints.
+Tokens are 64-character hexadecimal strings and are stored server-side as hashes. They do not expire automatically: they remain valid until the user logs out, changes or resets their password, or deletes their account. Password changes revoke all of the user's tokens, so they must log in again. An inactive account cannot use protected endpoints.
 
 ## Endpoints
 
@@ -199,7 +199,7 @@ When running in a non-production environment, the response also includes a gener
   "message": "Registration successful.",
   "token": "<64-character-token>",
   "token_type": "Bearer",
-  "expires_at": "2030-01-31 12:00:00",
+  "expires_at": null,
   "otp": 5837,
   "otp_delivery": "development_generated",
   "otp_expires_in": 600,
@@ -383,7 +383,7 @@ Requires a bearer token. Returns `200 OK`:
 
 Send only fields to change. Supported fields are `first_name`, `last_name`, `email`, `phone`, and the optional profile fields listed under registration.
 
-To change the password, include both `password` and `current_password`. The new password must be 8–72 characters. On success, other sessions for this user are revoked while the current token remains valid.
+To change the password, include both `password` and `current_password`. The new password must be 8–72 characters. On success, all sessions for this user are revoked, including the current token; log in again to continue using protected endpoints.
 
 ```json
 {
