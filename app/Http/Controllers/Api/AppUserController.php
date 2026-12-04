@@ -29,7 +29,8 @@ class AppUserController extends Controller
             $errors['password'] = 'Password must be 8 to 72 characters.';
         }
         $otp = $this->otpValue($request->input('otp'));
-        $otpRequired = $input['email'] === null && $input['phone'] !== null;
+        //$otpRequired = $input['email'] === null && $input['phone'] !== null;
+        $otpRequired = false;
         $otpIdentifierType = $input['phone'] !== null ? 'phone' : 'email';
         $otpIdentifier = $otpIdentifierType === 'phone' ? $input['phone'] : $input['email'];
         if ($otpRequired && !$this->otpDeliveryEnabled()) {
