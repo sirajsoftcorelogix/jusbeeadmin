@@ -8,7 +8,7 @@ use App\Core\Model;
 
 class NotificationSettings extends Model
 {
-    protected string $table = 'Notification_settings';
+    protected string $table = 'notification_settings';
 
     public const FIELDS = [
         'daily_reminder' => 'daily_reminder',
