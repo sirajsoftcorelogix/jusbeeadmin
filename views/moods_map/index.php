@@ -63,7 +63,7 @@ $e = static fn (mixed $value): string => htmlspecialchars((string) $value, ENT_Q
                         <section class="panel">
                             <div class="panel-header">
                                 <h2><?= $e($mood['label']) ?></h2>
-                                <code><?= $e($moodId) ?></code>
+                                <!-- <code><?= $e($moodId) ?></code> -->
                             </div>
                             <form method="POST" class="mood-activities-form" action="<?= $e($baseUrl) ?>/moods-map/<?= $e($moodId) ?>/activities">
                                 <?= $csrfField ?>
