@@ -59,6 +59,7 @@ $router->post('/media-categories', [MediaCategoryController::class, 'store'])->m
 $router->post('/media-categories/{id}/update', [MediaCategoryController::class, 'update'])->middleware([AuthMiddleware::class, AdminMiddleware::class, CsrfMiddleware::class]);
 $router->post('/media-categories/{id}/delete', [MediaCategoryController::class, 'destroy'])->middleware([AuthMiddleware::class, AdminMiddleware::class, CsrfMiddleware::class]);
 $router->get('/moods-map', [MoodMapController::class, 'index'])->middleware([AuthMiddleware::class, AdminMiddleware::class]);
+$router->post('/moods-map/{moodId}/activities', [MoodMapController::class, 'saveActivities'])->middleware([AuthMiddleware::class, AdminMiddleware::class, CsrfMiddleware::class]);
 $router->get('/app-users', [AppUserAdminController::class, 'index'])->middleware([AuthMiddleware::class, AdminMiddleware::class]);
 $router->post('/app-users', [AppUserAdminController::class, 'store'])->middleware([AuthMiddleware::class, AdminMiddleware::class, CsrfMiddleware::class]);
 $router->post('/app-users/{id}/update', [AppUserAdminController::class, 'update'])->middleware([AuthMiddleware::class, AdminMiddleware::class, CsrfMiddleware::class]);

@@ -335,16 +335,27 @@ The endpoint returns the saved entry in `mood_log`, including decoded `tags` and
 
 Returns each mood's entry count over the last seven calendar days (including today), plus monthly average scores and counts for the current and previous eleven calendar months. Empty months have `average_score: null` and `entries_count: 0`.
 
+Before using mood suggestions, create the selection table with [`database/mood_activity_suggestions.sql`](./database/mood_activity_suggestions.sql). Admins select activities for each mood in **Moods tracker activities**.
+
 ### Mood suggestions
 
 `GET /api/mood-suggestions?mood={id}`
 
-Pass one of the supported mood IDs. The same complete activity list is returned for every mood, grouped by category:
+Pass one of the supported mood IDs. The response includes only the activities selected for that mood by an admin, grouped by category. If no activities were selected, `suggestions` is an empty object:
 
-- **Write:** Daily journal, Gratitude journal, Reframe thoughts, Worry tree, Dream diary
-- **Breathe:** Calm breathing, Pranayama, Meditate
-- **Move:** Yoga, Riyaz
-- **Listen:** Sound of India track, Nature sound, Music, Noise generator, Poetry, Story
+```json
+{
+  "success": true,
+  "mood": {
+    "id": "low_energy",
+    "label": "Low energy"
+  },
+  "suggestions": {
+    "Breathe": ["Calm breathing", "Meditate"],
+    "Move": ["Yoga"]
+  }
+}
+```
 
 ## Get profile
 

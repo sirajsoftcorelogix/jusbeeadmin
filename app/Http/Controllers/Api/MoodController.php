@@ -7,6 +7,7 @@ namespace App\Http\Controllers\Api;
 use App\Core\Controller;
 use App\Core\Request;
 use App\Core\Response;
+use App\Models\MoodActivitySuggestion;
 use App\Models\MoodLog;
 use DateTimeImmutable;
 
@@ -78,7 +79,7 @@ class MoodController extends Controller
         ]);
     }
 
-    public function suggestions(Request $request): Response
+    public function suggestions(Request $request, MoodActivitySuggestion $activities): Response
     {
         $moodId = $request->query('mood');
         if (!is_string($moodId) || !isset(MoodLog::MOODS[$moodId])) {
@@ -89,13 +90,15 @@ class MoodController extends Controller
             );
         }
 
+        $moodSuggestions = $activities->suggestionsForMood($moodId);
+
         return $this->json([
             'success' => true,
             'mood' => [
                 'id' => $moodId,
                 'label' => MoodLog::MOODS[$moodId]['label'],
             ],
-            'suggestions' => MoodLog::SUGGESTIONS,
+            'suggestions' => $moodSuggestions !== [] ? $moodSuggestions : new \stdClass(),
         ]);
     }
 

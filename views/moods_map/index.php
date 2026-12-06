@@ -20,7 +20,7 @@ $e = static fn (mixed $value): string => htmlspecialchars((string) $value, ENT_Q
             <header class="topbar">
                 <div class="topbar-left">
                     <button type="button" class="sidebar-toggle" id="sidebarToggle" aria-label="Toggle menu">☰</button>
-                    <div class="topbar-title"><h1>Moods Map</h1><p>Review the mood scale and suggested activities available in the app.</p></div>
+                    <div class="topbar-title"><h1>Moods tracker activities</h1><p>Manage activity suggestions shown for each mood in the app.</p></div>
                 </div>
                 <div class="topbar-right">
                     <form method="POST" action="<?= $e($baseUrl) ?>/logout">
@@ -50,17 +50,44 @@ $e = static fn (mixed $value): string => htmlspecialchars((string) $value, ENT_Q
                     </div>
                 </section>
                 <div class="content-header" style="margin-top: 24px">
-                    <div><h2>Activity suggestions</h2><p>The API returns the same grouped activity list for every valid mood.</p></div>
+                    <div><h2>Moods tracker activities</h2><p>Select the activities to show for each mood. Save each mood separately.</p></div>
                 </div>
+                <?php if ($notice !== null): ?>
+                    <p class="form-success" role="status"><?= $e($notice) ?></p>
+                <?php endif; ?>
+                <?php if ($error !== null): ?>
+                    <p class="form-error" role="alert"><?= $e($error) ?></p>
+                <?php endif; ?>
                 <div class="content-management-grid">
-                    <?php foreach ($suggestions as $category => $activities): ?>
+                    <?php foreach ($moods as $moodId => $mood): ?>
                         <section class="panel">
-                            <div class="panel-header"><h2><?= $e($category) ?></h2></div>
-                            <ul>
-                                <?php foreach ($activities as $activity): ?>
-                                    <li><?= $e($activity) ?></li>
+                            <div class="panel-header">
+                                <h2><?= $e($mood['label']) ?></h2>
+                                <code><?= $e($moodId) ?></code>
+                            </div>
+                            <form method="POST" class="mood-activities-form" action="<?= $e($baseUrl) ?>/moods-map/<?= $e($moodId) ?>/activities">
+                                <?= $csrfField ?>
+                                <?php foreach ($suggestions as $category => $activities): ?>
+                                    <h3><?= $e($category) ?></h3>
+                                    <ul class="mood-activity-list">
+                                        <?php foreach ($activities as $activity): ?>
+                                            <?php $isSelected = isset($selectedActivities[$moodId][$category][$activity]); ?>
+                                            <li>
+                                                <label>
+                                                    <input
+                                                        type="checkbox"
+                                                        name="activities[]"
+                                                        value="<?= $e($category . '|' . $activity) ?>"
+                                                        <?= $isSelected ? 'checked' : '' ?>
+                                                    >
+                                                    <?= $e($activity) ?>
+                                                </label>
+                                            </li>
+                                        <?php endforeach; ?>
+                                    </ul>
                                 <?php endforeach; ?>
-                            </ul>
+                                <button type="submit" class="primary-button">Save <?= $e($mood['label']) ?></button>
+                            </form>
                         </section>
                     <?php endforeach; ?>
                 </div>
