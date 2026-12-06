@@ -61,7 +61,7 @@ $e = static fn (mixed $value): string => htmlspecialchars((string) $value, ENT_Q
                 <div class="content-management-grid">
                     <?php foreach ($moods as $moodId => $mood): ?>
                         <section class="panel">
-                            <div class="panel-header">
+                            <div class="panel-header text-center">
                                 <h2><?= $e($mood['label']) ?></h2>
                                 <!-- <code><?= $e($moodId) ?></code> -->
                             </div>
