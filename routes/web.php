@@ -82,6 +82,7 @@ $router->post('/api/send-otp', [AppUserController::class, 'sendOtp']);
 $router->post('/api/verify-otp', [AppUserController::class, 'verifyOtp']);
 $router->post('/api/social-login', [AppUserController::class, 'socialLogin']);
 $router->post('/api/mood-log', [MoodApiController::class, 'store'])->middleware(ApiAuthMiddleware::class);
+$router->get('/api/latest-mood', [MoodApiController::class, 'latest'])->middleware(ApiAuthMiddleware::class);
 $router->get('/api/mood-analytics', [MoodApiController::class, 'analytics'])->middleware(ApiAuthMiddleware::class);
 $router->get('/api/mood-suggestions', [MoodApiController::class, 'suggestions'])->middleware(ApiAuthMiddleware::class);
 $router->get('/api/journal-log', [JournalLogController::class, 'index'])->middleware(ApiAuthMiddleware::class);

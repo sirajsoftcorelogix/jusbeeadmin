@@ -45,6 +45,7 @@ Notification preference endpoints are `POST /api/Set_user_notification` and `GET
 | `POST` | `/api/app_user/avatar` | App-user bearer token | Upload or replace the authenticated user's avatar |
 | `GET` | `/api/app_user/stats` | App-user bearer token | Get the authenticated user's profile statistics |
 | `POST` | `/api/mood-log` | App-user bearer token | Save or replace the user's mood for a date |
+| `GET` | `/api/latest-mood` | App-user bearer token | Get the authenticated user's latest mood entry |
 | `GET` | `/api/mood-analytics` | App-user bearer token | Get weekly mood distribution and monthly trends |
 | `GET` | `/api/mood-suggestions?mood={id}` | App-user bearer token | Get grouped activity suggestions for a mood |
 | `GET` | `/api/profile` | App-user bearer token | Get the authenticated user's profile |
@@ -328,6 +329,29 @@ Supported `mood_id` values:
 ```
 
 The endpoint returns the saved entry in `mood_log`, including decoded `tags` and the mood label.
+
+### Latest mood
+
+`GET /api/latest-mood`
+
+Returns the authenticated user's mood entry for the latest `logged_on` date. If multiple entries have the same date, the most recently updated one is returned. `latest_mood` is `null` when the user has not logged a mood.
+
+```json
+{
+  "success": true,
+  "latest_mood": {
+    "id": 42,
+    "mood_id": "calm",
+    "mood": "Calm",
+    "score": 4,
+    "note": "Felt more settled after a walk.",
+    "tags": ["walk", "rested"],
+    "logged_on": "2026-11-30",
+    "created_at": "2026-11-30 12:00:00",
+    "updated_at": "2026-11-30 12:00:00"
+  }
+}
+```
 
 ### Mood analytics
 

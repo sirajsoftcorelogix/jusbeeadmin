@@ -79,6 +79,14 @@ class MoodController extends Controller
         ]);
     }
 
+    public function latest(Request $request, MoodLog $moods): Response
+    {
+        return $this->json([
+            'success' => true,
+            'latest_mood' => $moods->latestForUser((int) $request->attribute('api_user')['id']),
+        ]);
+    }
+
     public function suggestions(Request $request, MoodActivitySuggestion $activities): Response
     {
         $moodId = $request->query('mood');

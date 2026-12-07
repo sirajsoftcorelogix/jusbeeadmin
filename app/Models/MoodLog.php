@@ -90,6 +90,21 @@ class MoodLog extends Model
         return $row !== false ? $this->present($row) : null;
     }
 
+    public function latestForUser(int $userId): ?array
+    {
+        $statement = $this->db->connection()->prepare(
+            "SELECT id, mood_id, score, note, tags, logged_on, created_at, updated_at
+             FROM {$this->table}
+             WHERE app_user_id = :app_user_id
+             ORDER BY logged_on DESC, updated_at DESC, id DESC
+             LIMIT 1"
+        );
+        $statement->execute(['app_user_id' => $userId]);
+        $row = $statement->fetch();
+
+        return $row !== false ? $this->present($row) : null;
+    }
+
     /** @return array{weekly_distribution:array<int,array{mood_id:string,mood:string,count:int}>,monthly_trend:array<int,array{month:string,average_score:?float,entries_count:int}>} */
     public function analyticsForUser(int $userId): array
     {
