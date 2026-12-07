@@ -31,6 +31,7 @@ class MoodController extends Controller
         // if ($score === false || $score < 1 || $score > 5) {
         //     $errors['score'] = 'Score must be an integer from 1 to 5.';
         // }
+        
         if ($note !== null && (!is_string($note) || mb_strlen($note) > 5000)) {
             $errors['note'] = 'Note must be a string of 5,000 characters or fewer.';
         }
@@ -58,7 +59,7 @@ class MoodController extends Controller
         $entry = $moods->saveForUser(
             (int) $request->attribute('api_user')['id'],
             $moodId,
-            $score,
+            $score ? $score : 0,
             is_string($note) ? trim($note) : null,
             array_values($tags),
             $loggedOn
