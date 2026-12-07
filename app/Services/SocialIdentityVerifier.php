@@ -13,6 +13,7 @@ class SocialIdentityVerifier
             'jwks_url' => 'https://www.googleapis.com/oauth2/v3/certs',
             'issuers' => ['https://accounts.google.com', 'accounts.google.com'],
             'client_ids' => 'app.google_client_ids',
+            'audience_ids' => 'app.google_audience_ids',
         ],
         'apple' => [
             'jwks_url' => 'https://appleid.apple.com/auth/keys',
@@ -39,6 +40,12 @@ class SocialIdentityVerifier
         $clientIds = config($configuration['client_ids'], []);
         if (!is_array($clientIds) || $clientIds === []) {
             throw new IdentityProviderUnavailable("No client IDs configured for {$provider} social login.");
+        }
+        $audienceIds = array_key_exists('audience_ids', $configuration)
+            ? config($configuration['audience_ids'], [])
+            : [];
+        if (!is_array($audienceIds) || $audienceIds === []) {
+            $audienceIds = $clientIds;
         }
 
         $parts = explode('.', $token);
@@ -82,7 +89,7 @@ class SocialIdentityVerifier
         if (
             !is_string($issuer)
             || !in_array($issuer, $configuration['issuers'], true)
-            || !array_intersect($clientIds, $audiences)
+            || !array_intersect($audienceIds, $audiences)
             || (count($audiences) > 1 && (!is_string($authorizedParty) || !in_array($authorizedParty, $clientIds, true)))
             || (is_string($authorizedParty) && !in_array($authorizedParty, $clientIds, true))
             || !is_numeric($claims['exp'] ?? null)

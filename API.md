@@ -108,7 +108,7 @@ Send exactly one of `email` or `phone` and the four-digit numeric code returned 
 
 Accepts an OIDC `id_token` from Google or Apple. The server verifies its RS256 signature against the provider's public keys and checks issuer, expiry, audience, and verified email before logging in. A client-supplied email or social ID alone is not accepted. Existing provider identities are matched by the provider subject; a verified email may link an identity or create a new account on first login.
 
-Configure the provider client IDs as comma-separated values in `GOOGLE_CLIENT_IDS` and/or `APPLE_CLIENT_IDS` in the server environment. Apply [`database/ju_app_user_identities.sql`](./database/ju_app_user_identities.sql) before enabling social login.
+Configure Google IDs in the server environment: `GOOGLE_AUDIENCE_IDS` must contain the Google Web Client ID (the required `aud` value), and `GOOGLE_CLIENT_IDS` must contain the allowed Web, iOS, and Android IDs (used to validate `azp`). Google ID tokens are verified locally against Google's signing keys, so a client secret is not required. Configure Apple IDs in `APPLE_CLIENT_IDS`. Apply [`database/ju_app_user_identities.sql`](./database/ju_app_user_identities.sql) before enabling social login.
 
 ```json
 {
