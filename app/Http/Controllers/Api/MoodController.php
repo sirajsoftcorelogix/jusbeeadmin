@@ -28,9 +28,9 @@ class MoodController extends Controller
         if (!is_string($moodId) || !isset(MoodLog::MOODS[$moodId])) {
             $errors['mood_id'] = 'Select one of the supported mood IDs.';
         }
-        if ($score === false || $score < 1 || $score > 5) {
-            $errors['score'] = 'Score must be an integer from 1 to 5.';
-        }
+        // if ($score === false || $score < 1 || $score > 5) {
+        //     $errors['score'] = 'Score must be an integer from 1 to 5.';
+        // }
         if ($note !== null && (!is_string($note) || mb_strlen($note) > 5000)) {
             $errors['note'] = 'Note must be a string of 5,000 characters or fewer.';
         }
