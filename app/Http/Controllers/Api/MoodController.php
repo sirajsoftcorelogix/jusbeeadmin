@@ -59,7 +59,7 @@ class MoodController extends Controller
         $entry = $moods->saveForUser(
             (int) $request->attribute('api_user')['id'],
             $moodId,
-            $score ? $score : 0,
+            $score ? $score : 5,
             is_string($note) ? trim($note) : null,
             array_values($tags),
             $loggedOn
