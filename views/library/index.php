@@ -102,7 +102,15 @@ $renderCategoryChildren = static function (array $category, int $depth = 0) use 
                     </div>
                     <div class="content-header-actions">
                         <span class="user-count"><?= (int) $totalItems ?> total</span>
-                        <button type="button" class="primary-button" data-modal-open="#libraryItemModal">Add item</button>
+                        <button
+                            type="button"
+                            class="primary-button"
+                            data-modal-open="#libraryItemModal"
+                            data-modal-reset-form="#libraryItemForm"
+                            data-form-action="<?= $e($libraryUrl) ?>"
+                            data-modal-title="New library item"
+                            data-submit-label="Create item"
+                        >Add item</button>
                     </div>
                 </div>
 
@@ -199,9 +207,9 @@ $renderCategoryChildren = static function (array $category, int $depth = 0) use 
 
                 <?php ob_start(); ?>
                     <?php if ($error !== null): ?>
-                        <p class="form-error" role="alert"><?= $e($error) ?></p>
+                        <p class="form-error" role="alert" data-modal-error><?= $e($error) ?></p>
                     <?php endif; ?>
-                    <form method="POST" action="<?= $e($libraryUrl) ?><?= $editing ? '/' . (int) $editingItem['id'] . '/update' : '' ?>" class="user-form content-form" enctype="multipart/form-data">
+                    <form id="libraryItemForm" method="POST" action="<?= $e($libraryUrl) ?><?= $editing ? '/' . (int) $editingItem['id'] . '/update' : '' ?>" class="user-form content-form" enctype="multipart/form-data">
                             <?= $csrfField ?>
                             <label for="title">Title</label>
                             <input id="title" name="title" type="text" maxlength="255" value="<?= $e($formValues['title'] ?? '') ?>" required>
@@ -214,14 +222,14 @@ $renderCategoryChildren = static function (array $category, int $depth = 0) use 
                             <input id="thumbnail" name="thumbnail" type="file" accept=".webp,.jpg,.jpeg,image/webp,image/jpeg">
                             <p class="field-hint">WebP or JPEG; max 100 MB.</p>
                             <?php if ($editing && !empty($editingItem['thumbnail'])): ?>
-                                <p class="field-hint">
+                                <p class="field-hint" data-modal-edit-only>
                                     Current: <a href="<?= $e($baseUrl . '/' . $editingItem['thumbnail']) ?>" target="_blank" rel="noopener noreferrer"><?= $e(basename((string) $editingItem['thumbnail'])) ?></a>
                                     <label><input type="checkbox" name="remove_thumbnail" value="1"> Remove</label>
                                 </p>
                             <?php endif; ?>
 
                             <label for="media_type">Media type</label>
-                            <select id="media_type" name="media_type" required>
+                            <select id="media_type" name="media_type" data-modal-default-value="audio" required>
                                 <option value="audio"<?= $formMediaType === 'audio' ? ' selected' : '' ?>>Audio</option>
                                 <option value="video"<?= $formMediaType === 'video' ? ' selected' : '' ?>>Video</option>
                             </select>
@@ -230,7 +238,7 @@ $renderCategoryChildren = static function (array $category, int $depth = 0) use 
                             <input id="media_file" name="media_file" type="file" accept="<?= $e($mediaAccept) ?>" <?= !$editing || empty($editingItem['media_file']) ? 'required' : '' ?>>
                             <p class="field-hint">MP3, MP4, WAV, MOV, M4V, or M4A; max 100 MB.</p>
                             <?php if ($editing && !empty($editingItem['media_file'])): ?>
-                                <p class="field-hint">
+                                <p class="field-hint" data-modal-edit-only>
                                     Current: <a href="<?= $e($baseUrl . '/' . $editingItem['media_file']) ?>" target="_blank" rel="noopener noreferrer"><?= $e(basename((string) $editingItem['media_file'])) ?></a>
                                     <label><input type="checkbox" name="remove_media_file" value="1"> Remove</label>
                                 </p>
@@ -257,7 +265,7 @@ $renderCategoryChildren = static function (array $category, int $depth = 0) use 
                             <p class="field-hint">Parent and child categories are selectable. Use Ctrl or Command to select multiple. <a href="<?= $e($baseUrl) ?>/media-categories">Manage categories</a>.</p>
 
                             <label for="status">Status</label>
-                            <select id="status" name="status" required>
+                            <select id="status" name="status" data-modal-default-value="active" required>
                                 <option value="active"<?= $formStatus === 'active' ? ' selected' : '' ?>>Active</option>
                                 <option value="inactive"<?= $formStatus === 'inactive' ? ' selected' : '' ?>>Inactive</option>
                             </select>
@@ -273,6 +281,6 @@ $renderCategoryChildren = static function (array $category, int $depth = 0) use 
             </main>
         </div>
     </div>
-    <script src="<?= $e($baseUrl) ?>/assets/js/dashboard.js?v=library-modal-2"></script>
+    <script src="<?= $e($baseUrl) ?>/assets/js/dashboard.js?v=library-modal-3"></script>
 </body>
 </html>

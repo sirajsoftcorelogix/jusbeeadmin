@@ -41,9 +41,13 @@
                             if (field.type === "checkbox" || field.type === "radio") {
                                 field.checked = false;
                             } else if (field.tagName === "SELECT") {
-                                Array.from(field.options).forEach((option) => {
-                                    option.selected = false;
-                                });
+                                if (field.dataset.modalDefaultValue) {
+                                    field.value = field.dataset.modalDefaultValue;
+                                } else {
+                                    Array.from(field.options).forEach((option) => {
+                                        option.selected = false;
+                                    });
+                                }
                             } else {
                                 field.value = "";
                             }
