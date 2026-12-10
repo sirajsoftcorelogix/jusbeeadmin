@@ -58,7 +58,7 @@ $e = static fn (mixed $value): string => htmlspecialchars((string) $value, ENT_Q
                 <?php if ($error !== null): ?>
                     <p class="form-error" role="alert"><?= $e($error) ?></p>
                 <?php endif; ?>
-                <div class="content-management-grid">
+                <div class="content-management-grid-5">
                     <?php foreach ($moods as $moodId => $mood): ?>
                         <section class="panel">
                             <div class="panel-header text-center">

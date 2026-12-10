@@ -281,15 +281,16 @@ body.dashboard-screen {
 }
 
 .content-management-grid {
-    /* display: grid;
+    display: grid;
     grid-template-columns: minmax(300px, 390px) minmax(0, 1fr);
-    gap: 1.25rem; */
-     display: grid;
+    gap: 1.25rem;    
+}
+.content-management-grid-5{
+    display: grid;
   grid-template-columns: repeat(5, 1fr);
   gap: 16px;
     align-items: start;
 }
-
 .modal-dialog {
     width: min(760px, calc(100vw - 2rem));
     max-width: none;
