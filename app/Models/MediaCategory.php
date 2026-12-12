@@ -73,6 +73,19 @@ class MediaCategory extends Model
         return $category !== false ? $category : null;
     }
 
+    public function topLevel(): array
+    {
+        $statement = $this->db->connection()->query(
+            "SELECT category_id, category_name, description, slug, parent_id, thumbnail, sort_order,
+                    added_date_time, updated_date_time
+             FROM {$this->table}
+             WHERE parent_id IS NULL
+             ORDER BY sort_order ASC, category_name ASC, category_id ASC"
+        );
+
+        return $statement->fetchAll();
+    }
+
     public function withChildrenBySlug(string $slug): ?array
     {
         $category = $this->findBySlug($slug);

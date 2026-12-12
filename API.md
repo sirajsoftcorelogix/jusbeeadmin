@@ -53,6 +53,7 @@ Notification preference endpoints are `POST /api/Set_user_notification` and `GET
 | `POST` | `/api/profile` | App-user bearer token | Same profile update operation |
 | `GET` | `/api/journal-log?type={type}` | App-user bearer token | List the authenticated user's entries of a type |
 | `POST` | `/api/journal-log` | App-user bearer token | Create a journal entry |
+| `GET` | `/api/media-categories` | App-user bearer token | List top-level media categories |
 | `GET` | `/api/media-categories/{slug}` | App-user bearer token | Get a category and its child categories |
 | `GET` | `/api/media-categories/{slug}/media` | App-user bearer token | List active media in a category |
 | `GET` | `/api/media/{slug}` | App-user bearer token | Get active media content by slug |
@@ -125,6 +126,7 @@ Successful requests return the same bearer token and user structure as password 
 | `POST` | `/api/profile` | Bearer token | Same profile update operation |
 | `GET` | `/api/journal-log?type={type}` | Bearer token | List the authenticated user's entries of a type |
 | `POST` | `/api/journal-log` | Bearer token | Create a journal entry |
+| `GET` | `/api/media-categories` | Bearer token | List top-level media categories |
 | `GET` | `/api/media-categories/{slug}` | Bearer token | Get a category and its child categories |
 | `GET` | `/api/media-categories/{slug}/media` | Bearer token | List active media in a category |
 | `GET` | `/api/media/{slug}` | Bearer token | Get active media content by slug |
@@ -612,6 +614,31 @@ Create the app-user and token tables using `database/ju_app_users.sql` and `data
 ## Media categories and content
 
 These read-only endpoints require a valid bearer token. They return only active media. The category API includes only direct children, not all descendants.
+
+### List top-level media categories
+
+`GET /api/media-categories`
+
+Returns only categories with no parent (`parent_id` is `null`), ordered by sort order and then category name.
+
+```json
+{
+  "success": true,
+  "categories": [
+    {
+      "category_id": 8,
+      "category_name": "Mindfulness",
+      "description": "Mindfulness exercises",
+      "slug": "mindfulness",
+      "parent_id": null,
+      "thumbnail": null,
+      "sort_order": 0,
+      "added_date_time": "2030-01-01 10:00:00",
+      "updated_date_time": "2030-01-02 10:00:00"
+    }
+  ]
+}
+```
 
 ### Get a category and its child categories
 

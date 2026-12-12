@@ -12,6 +12,22 @@ use App\Models\Riyaz;
 
 class MediaController extends Controller
 {
+    public function index(MediaCategory $categories): Response
+    {
+        $items = array_map(
+            static function (array $category): array {
+                $category['category_id'] = (int) $category['category_id'];
+                $category['parent_id'] = $category['parent_id'] !== null ? (int) $category['parent_id'] : null;
+                $category['sort_order'] = (int) $category['sort_order'];
+
+                return $category;
+            },
+            $categories->topLevel()
+        );
+
+        return $this->json(['success' => true, 'categories' => $items]);
+    }
+
     public function category(string $slug, MediaCategory $categories): Response
     {
         $category = $categories->withChildrenBySlug($slug);
