@@ -160,7 +160,7 @@ class MoodLog extends Model
             $monthKey = $month->format('Y-m');
             $monthlyTrend[] = $trends[$monthKey] ?? [
                 'month' => $monthKey,
-                'average_score' => null,
+                'average_score' => 0,
                 'entries_count' => 0,
             ];
         }
