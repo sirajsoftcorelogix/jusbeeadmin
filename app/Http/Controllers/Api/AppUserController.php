@@ -364,6 +364,23 @@ class AppUserController extends Controller
         ]);
     }
 
+    public function appleCallback(Request $request): Response
+    {
+        $parameters = [];
+        foreach (['id_token', 'code', 'state', 'user'] as $key) {
+            $value = $request->input($key);
+            if ($value !== null && is_scalar($value)) {
+                $parameters[$key] = (string) $value;
+            }
+        }
+
+        $query = http_build_query($parameters, '', '&', PHP_QUERY_RFC3986);
+        $location = 'intent://callback?' . $query
+            . '#Intent;package=com.jusbeenew;scheme=signinwithapple;end';
+
+        return Response::redirect($location, 302);
+    }
+
     public function profile(Request $request): Response
     {
         return $this->json(['success' => true, 'user' => $this->present($request->attribute('api_user'))]);

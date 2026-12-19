@@ -29,3 +29,5 @@ ALTER TABLE text_content
     ADD COLUMN activitie_suggessions_id BIGINT UNSIGNED NULL AFTER thumb_nail,
     ADD INDEX idx_text_content_activitie_suggessions (activitie_suggessions_id),
     ADD CONSTRAINT fk_text_content_activitie_suggessions FOREIGN KEY (activitie_suggessions_id) REFERENCES activitie_suggessions (id) ON DELETE SET NULL;
+
+ALTER TABLE `activitie_suggessions` ADD `time` VARCHAR(100) NULL AFTER `activity`;

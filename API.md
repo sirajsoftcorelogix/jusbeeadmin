@@ -41,6 +41,7 @@ Notification preference endpoints are `POST /api/Set_user_notification` and `GET
 | `POST` | `/api/send-otp` | Public | Generate a four-digit email or phone OTP |
 | `POST` | `/api/verify-otp` | Public | Verify an email or phone OTP and log in an existing account |
 | `POST` | `/api/social-login` | Public | Verify a Google or Apple ID token and log in |
+| `POST` | `/api/auth/apple/callback` | Public | Forward Apple's callback form fields to the app |
 | `DELETE` | `/api/profile` | App-user bearer token | Permanently delete the authenticated user's account |
 | `POST` | `/api/app_user/avatar` | App-user bearer token | Upload or replace the authenticated user's avatar |
 | `GET` | `/api/app_user/stats` | App-user bearer token | Get the authenticated user's profile statistics |
@@ -119,6 +120,18 @@ Configure Google IDs in the server environment: `GOOGLE_AUDIENCE_IDS` must conta
 ```
 
 Successful requests return the same bearer token and user structure as password login.
+
+## Apple Sign-In callback
+
+`POST /api/auth/apple/callback`
+
+This public callback endpoint accepts Apple's `application/x-www-form-urlencoded` response. It forwards `id_token`, `code`, `state`, and optional `user` fields in a `302` redirect to the native app:
+
+```text
+intent://callback?<query-string>#Intent;package=com.jusbeenew;scheme=signinwithapple;end
+```
+
+The query string is URL-encoded. Fields that are absent from Apple's callback are omitted from the redirect.
 
 <!--
 | `GET` | `/api/profile` | Bearer token | Get the authenticated user's profile |
