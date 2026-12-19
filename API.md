@@ -110,7 +110,7 @@ Send exactly one of `email` or `phone` and the four-digit numeric code returned 
 
 Accepts an OIDC `id_token` from Google or Apple. The server verifies its RS256 signature against the provider's public keys and checks issuer, expiry, audience, and verified email before logging in. A client-supplied email or social ID alone is not accepted. Existing provider identities are matched by the provider subject; a verified email may link an identity or create a new account on first login.
 
-Configure Google IDs in the server environment: `GOOGLE_AUDIENCE_IDS` must contain the Google Web Client ID (the required `aud` value), and `GOOGLE_CLIENT_IDS` must contain the allowed Web, iOS, and Android IDs (used to validate `azp`). Google ID tokens are verified locally against Google's signing keys, so a client secret is not required. Configure Apple IDs in `APPLE_CLIENT_IDS`. Apply [`database/ju_app_user_identities.sql`](./database/ju_app_user_identities.sql) before enabling social login.
+Configure Google IDs in the server environment: `GOOGLE_AUDIENCE_IDS` must contain the Google Web Client ID (the required `aud` value), and `GOOGLE_CLIENT_IDS` must contain the allowed Web, iOS, and Android IDs (used to validate `azp`). Google ID tokens are verified locally against Google's signing keys, so a client secret is not required. Configure Apple IDs in `APPLE_CLIENT_IDS`; the default allows `com.jusbeenew` (iOS bundle ID) and `com.jusbeenew.service` (Android services ID). Apple tokens are verified against Apple's public keys, with exact issuer, expiry, audience, and subject checks. Apply [`database/ju_app_user_identities.sql`](./database/ju_app_user_identities.sql) before enabling social login.
 
 ```json
 {
@@ -121,17 +121,21 @@ Configure Google IDs in the server environment: `GOOGLE_AUDIENCE_IDS` must conta
 
 Successful requests return the same bearer token and user structure as password login.
 
+For Apple registration, clients may send `first_name` and `last_name` with the first `social-login` request. Apple sends these fields only on the initial authorization. Subsequent requests need only `provider: "apple"` and `id_token`; users are matched by the verified Apple `sub`. Verified `@privaterelay.appleid.com` email addresses are accepted.
+
+The backend generates Apple's separate `client_secret` JWT internally with `App\Services\AppleClientSecretGenerator`. It signs the JWT with the configured P-256 `.p8` key and uses the configured Team ID, Key ID, and Apple Service ID. The generated secret is not exposed through a public API.
+
 ## Apple Sign-In callback
 
 `POST /api/auth/apple/callback`
 
-This public callback endpoint accepts Apple's `application/x-www-form-urlencoded` response. It forwards `id_token`, `code`, `state`, and optional `user` fields in a `302` redirect to the native app:
+This public callback endpoint accepts Apple's `application/x-www-form-urlencoded` response. When Apple's callback supplies only `code`, the backend exchanges it with Apple's token endpoint using a generated `client_secret`, then forwards `id_token`, `code`, `state`, and optional `user` fields in a `302` redirect to the native app:
 
 ```text
 intent://callback?<query-string>#Intent;package=com.jusbeenew;scheme=signinwithapple;end
 ```
 
-The query string is URL-encoded. Fields that are absent from Apple's callback are omitted from the redirect.
+The query string is URL-encoded. Fields that are absent from Apple's callback are omitted from the redirect. The generated `client_secret` is never returned to the client.
 
 <!--
 | `GET` | `/api/profile` | Bearer token | Get the authenticated user's profile |

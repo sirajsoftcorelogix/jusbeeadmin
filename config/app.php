@@ -17,8 +17,16 @@ return [
     ))),
     'apple_client_ids' => array_values(array_filter(array_map(
         'trim',
-        explode(',', (string) env('APPLE_CLIENT_IDS', ''))
+        explode(',', (string) env('APPLE_CLIENT_IDS', 'com.jusbeenew,com.jusbeenew.service'))
     ))),
+    'apple_team_id' => env('APPLE_TEAM_ID', '84X9FADKDV'),
+    'apple_key_id' => env('APPLE_KEY_ID', '6S3XH6WBJ2'),
+    'apple_private_key_path' => env('APPLE_PRIVATE_KEY_PATH', 'AuthKey_6S3XH6WBJ2.p8'),
+    'apple_service_id' => env('APPLE_SERVICE_ID', 'com.jusbeenew.service'),
+    'apple_redirect_uri' => env(
+        'APPLE_REDIRECT_URI',
+        rtrim((string) env('APP_URL', 'http://localhost'), '/') . '/api/auth/apple/callback'
+    ),
     'view_path' => dirname(__DIR__) . '/views',
     'timezone' => 'UTC',
     'middleware' => [],

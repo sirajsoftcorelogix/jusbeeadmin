@@ -12,6 +12,8 @@ use App\Models\AppUserIdentity;
 use App\Models\AppUserOtp;
 use App\Models\AppUserToken;
 use App\Models\JournalLog;
+use App\Services\AppleAuthorizationCodeExchange;
+use App\Services\AppleAuthorizationCodeExchangeException;
 use App\Services\SocialIdentityVerifier;
 
 class AppUserController extends Controller
@@ -329,8 +331,14 @@ class AppUserController extends Controller
             $user = $users->findByEmail($email);
             if ($user === null) {
                 $name = trim((string) ($claims['name'] ?? ''));
-                $firstName = trim((string) ($claims['given_name'] ?? ''));
-                $lastName = trim((string) ($claims['family_name'] ?? ''));
+                $firstName = trim($this->string($request->input('first_name')));
+                $lastName = trim($this->string($request->input('last_name')));
+                if ($firstName === '') {
+                    $firstName = trim((string) ($claims['given_name'] ?? ''));
+                }
+                if ($lastName === '') {
+                    $lastName = trim((string) ($claims['family_name'] ?? ''));
+                }
                 if ($firstName === '' && $name !== '') {
                     $parts = preg_split('/\s+/', $name, 2) ?: [];
                     $firstName = $parts[0] ?? '';
@@ -364,7 +372,10 @@ class AppUserController extends Controller
         ]);
     }
 
-    public function appleCallback(Request $request): Response
+    public function appleCallback(
+        Request $request,
+        AppleAuthorizationCodeExchange $authorizationCodeExchange
+    ): Response
     {
         $parameters = [];
         foreach (['id_token', 'code', 'state', 'user'] as $key) {
@@ -372,6 +383,22 @@ class AppUserController extends Controller
             if ($value !== null && is_scalar($value)) {
                 $parameters[$key] = (string) $value;
             }
+        }
+
+        if (!isset($parameters['id_token'])) {
+            $code = $parameters['code'] ?? null;
+            if (!is_string($code) || trim($code) === '') {
+                return $this->fail('Apple callback requires id_token or code.', 422);
+            }
+
+            try {
+                $exchange = $authorizationCodeExchange->exchange($code);
+            } catch (AppleAuthorizationCodeExchangeException $exception) {
+                error_log($exception->getMessage());
+
+                return $this->fail('Apple authorization-code exchange failed.', 502);
+            }
+            $parameters['id_token'] = $exchange['id_token'];
         }
 
         $query = http_build_query($parameters, '', '&', PHP_QUERY_RFC3986);
