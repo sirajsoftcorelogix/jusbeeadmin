@@ -126,6 +126,26 @@ $e = static fn (mixed $value): string => htmlspecialchars((string) $value, ENT_Q
                                 <?php endforeach; ?>
                             </select>
                             <p class="field-hint">Use Ctrl or Command to select multiple categories.</p>
+
+                            <label for="activitie_suggessions_id">Activity</label>
+                            <select id="activitie_suggessions_id" name="activitie_suggessions_id">
+                                <option value="">No activity</option>
+                                <?php
+                                $currentCategory = null;
+                                foreach ($activitySuggestions as $suggestion):
+                                    if ($currentCategory !== $suggestion['category']):
+                                        if ($currentCategory !== null): ?>
+                                            </optgroup>
+                                        <?php endif;
+                                        $currentCategory = $suggestion['category']; ?>
+                                        <optgroup label="<?= $e($currentCategory) ?>">
+                                    <?php endif; ?>
+                                    <option value="<?= (int) $suggestion['id'] ?>"<?= (string) ($formValues['activitie_suggessions_id'] ?? '') === (string) $suggestion['id'] ? ' selected' : '' ?>><?= $e($suggestion['activity']) ?></option>
+                                <?php endforeach;
+                                if ($currentCategory !== null): ?>
+                                    </optgroup>
+                                <?php endif; ?>
+                            </select>
                             <button type="submit" class="primary-button"><?= $editing ? 'Save changes' : 'Create Text Content' ?></button>
                     </form>
                 <?php

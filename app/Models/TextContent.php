@@ -75,8 +75,10 @@ class TextContent extends Model
         $connection->beginTransaction();
         try {
             $connection->prepare(
-                "INSERT INTO {$this->table} (slug, title, short_test, full_text, thumb_nail, updated_by)
-                 VALUES (:slug, :title, :short_test, :full_text, :thumb_nail, :updated_by)"
+                "INSERT INTO {$this->table}
+                    (slug, title, short_test, full_text, thumb_nail, activitie_suggessions_id, updated_by)
+                 VALUES
+                    (:slug, :title, :short_test, :full_text, :thumb_nail, :activitie_suggessions_id, :updated_by)"
             )->execute($fields);
             $id = (int) $connection->lastInsertId();
             $this->syncCategories($connection, $fields['slug'], $categorySlugs, (int) $fields['updated_by']);
@@ -99,7 +101,8 @@ class TextContent extends Model
             $connection->prepare(
                 "UPDATE {$this->table}
                  SET slug = :slug, title = :title, short_test = :short_test,
-                     full_text = :full_text, thumb_nail = :thumb_nail, updated_by = :updated_by
+                     full_text = :full_text, thumb_nail = :thumb_nail,
+                     activitie_suggessions_id = :activitie_suggessions_id, updated_by = :updated_by
                  WHERE id = :id"
             )->execute($fields + ['id' => $id]);
             $this->syncCategories($connection, $fields['slug'], $categorySlugs, (int) $fields['updated_by']);

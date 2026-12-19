@@ -818,7 +818,7 @@ Example: `GET /api/text-content/sleep-routine`
 
 The thumbnail path is relative to the application base URL. An unknown category or content slug returns `404 Not Found`.
 
-Create the text-content, category, and mapping tables with `database/text_content.sql` after `ju_users` exists. Existing installations should run `database/migrate_text_content_table.sql` to rename the existing `test_content` table.
+Create the text-content, category, and mapping tables with `database/text_content.sql` after `ju_users` exists. Existing installations should run `database/migrate_text_content_table.sql` to rename the existing `test_content` table. If `category_content_map` still references `test_content`, run `database/migrate_fix_text_content_foreign_key.sql`.
 
 ## Counsellors
 

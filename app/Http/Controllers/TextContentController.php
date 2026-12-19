@@ -10,6 +10,7 @@ use App\Core\Exceptions\HttpException;
 use App\Core\Request;
 use App\Core\Response;
 use App\Core\Session;
+use App\Models\ActivitieSuggession;
 use App\Models\ContentCategory;
 use App\Models\TextContent;
 
@@ -21,7 +22,8 @@ class TextContentController extends Controller
         Request $request,
         Csrf $csrf,
         TextContent $contents,
-        ContentCategory $categories
+        ContentCategory $categories,
+        ActivitieSuggession $activitySuggestions
     ): Response {
         $editing = null;
         $categorySlugs = [];
@@ -34,7 +36,7 @@ class TextContentController extends Controller
             $categorySlugs = $contents->categorySlugs((string) $editing['slug']);
         }
 
-        return $this->renderIndex($request, $csrf, $contents, $categories, [
+        return $this->renderIndex($request, $csrf, $contents, $categories, $activitySuggestions, [
             'editingContent' => $editing,
             'categorySlugs' => $categorySlugs,
             'notice' => match ((string) $request->query('notice', '')) {
@@ -51,12 +53,13 @@ class TextContentController extends Controller
         Csrf $csrf,
         TextContent $contents,
         ContentCategory $categories,
+        ActivitieSuggession $activitySuggestions,
         Session $session
     ): Response {
         $input = $this->input($request);
-        $error = $this->validateInput($input, $contents, $categories);
+        $error = $this->validateInput($input, $contents, $categories, $activitySuggestions);
         if ($error !== null) {
-            return $this->renderIndex($request, $csrf, $contents, $categories, [
+            return $this->renderIndex($request, $csrf, $contents, $categories, $activitySuggestions, [
                 'error' => $error,
                 'old' => $input,
             ]);
@@ -64,7 +67,7 @@ class TextContentController extends Controller
 
         [$thumbnail, $uploadError] = $this->handleThumbnail($request, null);
         if ($uploadError !== null) {
-            return $this->renderIndex($request, $csrf, $contents, $categories, [
+            return $this->renderIndex($request, $csrf, $contents, $categories, $activitySuggestions, [
                 'error' => $uploadError,
                 'old' => $input,
             ]);
@@ -91,6 +94,7 @@ class TextContentController extends Controller
         Csrf $csrf,
         TextContent $contents,
         ContentCategory $categories,
+        ActivitieSuggession $activitySuggestions,
         Session $session
     ): Response {
         $contentId = $this->contentId($id);
@@ -100,9 +104,9 @@ class TextContentController extends Controller
         }
 
         $input = $this->input($request);
-        $error = $this->validateInput($input, $contents, $categories, $contentId);
+        $error = $this->validateInput($input, $contents, $categories, $activitySuggestions, $contentId);
         if ($error !== null) {
-            return $this->renderIndex($request, $csrf, $contents, $categories, [
+            return $this->renderIndex($request, $csrf, $contents, $categories, $activitySuggestions, [
                 'editingContent' => $content,
                 'categorySlugs' => $contents->categorySlugs((string) $content['slug']),
                 'error' => $error,
@@ -113,7 +117,7 @@ class TextContentController extends Controller
         $existingThumbnail = $content['thumb_nail'];
         [$thumbnail, $uploadError] = $this->handleThumbnail($request, $existingThumbnail);
         if ($uploadError !== null) {
-            return $this->renderIndex($request, $csrf, $contents, $categories, [
+            return $this->renderIndex($request, $csrf, $contents, $categories, $activitySuggestions, [
                 'editingContent' => $content,
                 'categorySlugs' => $input['category_slugs'],
                 'error' => $uploadError,
@@ -167,6 +171,17 @@ class TextContentController extends Controller
         } else {
             $categories = array_values($categories);
         }
+        $activityId = $request->input('activitie_suggessions_id');
+        if ($activityId === null || $activityId === '') {
+            $activityId = null;
+        } elseif (is_string($activityId)) {
+            $validatedActivityId = filter_var($activityId, FILTER_VALIDATE_INT);
+            $activityId = $validatedActivityId !== false && $validatedActivityId > 0
+                ? $validatedActivityId
+                : false;
+        } else {
+            $activityId = false;
+        }
 
         return [
             'slug' => strtolower($text($request->input('slug'))),
@@ -174,6 +189,7 @@ class TextContentController extends Controller
             'short_test' => is_string($shortTest) && trim($shortTest) !== '' ? trim($shortTest) : null,
             'full_text' => is_string($request->input('full_text')) ? trim($request->input('full_text')) : '',
             'category_slugs' => $categories,
+            'activitie_suggessions_id' => $activityId,
         ];
     }
 
@@ -181,6 +197,7 @@ class TextContentController extends Controller
         array $input,
         TextContent $contents,
         ContentCategory $categories,
+        ActivitieSuggession $activitySuggestions,
         ?int $excludeId = null
     ): ?string {
         if ($input['title'] === '' || mb_strlen($input['title']) > 255) {
@@ -197,6 +214,15 @@ class TextContentController extends Controller
         }
         if ($input['full_text'] === '') {
             return 'Full text is required.';
+        }
+        if (
+            $input['activitie_suggessions_id'] === false
+            || (
+                $input['activitie_suggessions_id'] !== null
+                && !$activitySuggestions->exists($input['activitie_suggessions_id'])
+            )
+        ) {
+            return 'Select only a valid activity.';
         }
         if (
             !is_array($input['category_slugs'])
@@ -271,6 +297,7 @@ class TextContentController extends Controller
         Csrf $csrf,
         TextContent $contents,
         ContentCategory $categories,
+        ActivitieSuggession $activitySuggestions,
         array $options = []
     ): Response {
         $search = trim((string) $request->query('search', ''));
@@ -282,6 +309,7 @@ class TextContentController extends Controller
             'csrfField' => $csrf->field(),
             'items' => $contents->search($search),
             'categories' => $categories->all(),
+            'activitySuggestions' => $activitySuggestions->all(),
             'editingContent' => $options['editingContent'] ?? null,
             'selectedCategorySlugs' => $options['categorySlugs'] ?? ($options['old']['category_slugs'] ?? []),
             'error' => $options['error'] ?? null,
