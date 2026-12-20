@@ -104,6 +104,7 @@ class AppUser extends Model
         $statement = $this->db->connection()->prepare(
             "UPDATE {$this->table} SET " . implode(', ', $sets) . ' WHERE id = :id'
         );
+        echo "UPDATE {$this->table} SET " . implode(', ', $sets) . ' WHERE id = :id'.'/n';
         $statement->execute($parameters);
     }
 
