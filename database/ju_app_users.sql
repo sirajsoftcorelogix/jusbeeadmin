@@ -3,6 +3,7 @@ CREATE TABLE IF NOT EXISTS ju_app_users (
     first_name VARCHAR(120) NOT NULL,
     last_name VARCHAR(120) NOT NULL,
     email VARCHAR(190) NULL UNIQUE,
+    apple_id VARCHAR(255) NULL UNIQUE,
     phone VARCHAR(20) NULL UNIQUE,
     password VARCHAR(255) NULL,
     profile_thumbnail VARCHAR(255) NULL,

@@ -15,6 +15,11 @@ class AppUser extends Model
         return $this->findOneBy('email', $email);
     }
 
+    public function findByAppleId(string $appleId): ?array
+    {
+        return $this->findOneBy('apple_id', $appleId);
+    }
+
     public function findByPhone(string $phone): ?array
     {
         return $this->findOneBy('phone', $phone);
@@ -36,16 +41,17 @@ class AppUser extends Model
         ?string $email,
         ?string $phone,
         ?string $passwordHash,
-        array $profile = []
+        array $profile = [],
+        ?string $appleId = null
     ): int {
         $connection = $this->db->connection();
         $statement = $connection->prepare(
             "INSERT INTO {$this->table} (
-                first_name, last_name, email, phone, password, profile_thumbnail,
+                first_name, last_name, email, apple_id, phone, password, profile_thumbnail,
                 device_id, current_stage, birth_date, reduce_stress, sleep_better,
                 build_heithy_habits, journal_throughts, find_professional_support
              ) VALUES (
-                :first_name, :last_name, :email, :phone, :password, :profile_thumbnail,
+                :first_name, :last_name, :email, :apple_id, :phone, :password, :profile_thumbnail,
                 :device_id, :current_stage, :birth_date, :reduce_stress, :sleep_better,
                 :build_heithy_habits, :journal_throughts, :find_professional_support
              )"
@@ -54,6 +60,7 @@ class AppUser extends Model
             'first_name' => $firstName,
             'last_name' => $lastName,
             'email' => $email,
+            'apple_id' => $appleId,
             'phone' => $phone,
             'password' => $passwordHash,
             'profile_thumbnail' => $profile['profile_thumbnail'] ?? null,
@@ -76,7 +83,7 @@ class AppUser extends Model
     public function update(int $id, array $fields): void
     {
         $allowed = [
-            'first_name', 'last_name', 'email', 'phone', 'password',
+            'first_name', 'last_name', 'email', 'apple_id', 'phone', 'password',
             'profile_thumbnail', 'device_id', 'current_stage', 'birth_date',
             'reduce_stress', 'sleep_better', 'build_heithy_habits',
             'journal_throughts', 'find_professional_support', 'status',

@@ -322,7 +322,11 @@ class AppUserController extends Controller
         }
 
         $user = $identities->findUser($provider, $claims['sub']);
-        if ($user === null) {
+        $identityLinked = $user !== null;
+        if ($provider === 'apple') {
+            $user = $this->saveAppleUser($request, $users, $identities, $claims, $user);
+            $identityLinked = $identityLinked || $user !== null;
+        } elseif ($user === null) {
             $email = $claims['email'];
             if ($email === null) {
                 return $this->fail('A verified email is required to create or link an account.', 422);
@@ -330,36 +334,22 @@ class AppUserController extends Controller
 
             $user = $users->findByEmail($email);
             if ($user === null) {
-                $name = trim((string) ($claims['name'] ?? ''));
-                [$appleFirstName, $appleLastName] = $this->appleNames($request->input('user'));
-                $firstName = trim($this->string($request->input('first_name')));
-                $lastName = trim($this->string($request->input('last_name')));
-                if ($firstName === '') {
-                    $firstName = $appleFirstName;
-                }
-                if ($lastName === '') {
-                    $lastName = $appleLastName;
-                }
-                if ($firstName === '') {
-                    $firstName = trim((string) ($claims['given_name'] ?? ''));
-                }
-                if ($lastName === '') {
-                    $lastName = trim((string) ($claims['family_name'] ?? ''));
-                }
-                if ($firstName === '' && $name !== '') {
-                    $parts = preg_split('/\s+/', $name, 2) ?: [];
-                    $firstName = $parts[0] ?? '';
-                    $lastName = $lastName !== '' ? $lastName : ($parts[1] ?? '');
-                }
-                $firstName = mb_substr($firstName !== '' ? $firstName : 'User', 0, 120);
-                $lastName = mb_substr($lastName, 0, 120);
-                $id = $users->create($firstName, $lastName, $email, null, null);
+                $id = $users->create(
+                    $this->socialFirstName($claims),
+                    $this->socialLastName($claims),
+                    $email,
+                    null,
+                    null
+                );
                 $user = $users->find($id);
             }
             if ($user === null) {
                 throw new \RuntimeException('Social account user could not be loaded.');
             }
-
+            $identities->link((int) $user['id'], $provider, $claims['sub']);
+            $identityLinked = true;
+        }
+        if (!$identityLinked && $user !== null) {
             $identities->link((int) $user['id'], $provider, $claims['sub']);
         }
         if ($user['status'] !== 'active') {
@@ -377,6 +367,62 @@ class AppUserController extends Controller
             'expires_at' => $issued['expires_at'],
             'user' => $this->present($users->find((int) $user['id'])),
         ]);
+    }
+
+    private function saveAppleUser(
+        Request $request,
+        AppUser $users,
+        AppUserIdentity $identities,
+        array $claims,
+        ?array $identityUser
+    ): ?array {
+        $appleId = $claims['sub'];
+        $email = $claims['email'];
+        [$firstName, $lastName] = $this->appleNames($request->input('user'));
+        $firstName = trim($this->string($request->input('first_name'))) ?: $firstName;
+        $lastName = trim($this->string($request->input('last_name'))) ?: $lastName;
+        $firstName = $firstName ?: trim((string) ($claims['given_name'] ?? ''));
+        $lastName = $lastName ?: trim((string) ($claims['family_name'] ?? ''));
+
+        $user = $users->findByAppleId($appleId) ?? $identityUser;
+        if ($user === null && $email !== null) {
+            $user = $users->findByEmail($email);
+        }
+
+        if ($user === null) {
+            $id = $users->create(
+                mb_substr($firstName !== '' ? $firstName : 'User', 0, 120),
+                mb_substr($lastName, 0, 120),
+                $email,
+                null,
+                null,
+                [],
+                $appleId
+            );
+            $user = $users->find($id);
+        } else {
+            $fields = ['apple_id' => $appleId];
+            if ($firstName !== '') {
+                $fields['first_name'] = mb_substr($firstName, 0, 120);
+            }
+            if ($lastName !== '') {
+                $fields['last_name'] = mb_substr($lastName, 0, 120);
+            }
+            if ($email !== null) {
+                $fields['email'] = $email;
+            }
+            $users->update((int) $user['id'], $fields);
+            $user = $users->find((int) $user['id']);
+        }
+
+        if ($user === null) {
+            throw new \RuntimeException('Apple user could not be loaded.');
+        }
+        if ($identityUser === null) {
+            $identities->link((int) $user['id'], 'apple', $appleId);
+        }
+
+        return $user;
     }
 
     public function appleCallback(
@@ -437,6 +483,30 @@ class AppUserController extends Controller
             trim($this->string($value['name']['firstName'] ?? null)),
             trim($this->string($value['name']['lastName'] ?? null)),
         ];
+    }
+
+    private function socialFirstName(array $claims): string
+    {
+        $name = trim((string) ($claims['name'] ?? ''));
+        $firstName = trim((string) ($claims['given_name'] ?? ''));
+        if ($firstName === '' && $name !== '') {
+            $parts = preg_split('/\s+/', $name, 2) ?: [];
+            $firstName = $parts[0] ?? '';
+        }
+
+        return mb_substr($firstName !== '' ? $firstName : 'User', 0, 120);
+    }
+
+    private function socialLastName(array $claims): string
+    {
+        $name = trim((string) ($claims['name'] ?? ''));
+        $lastName = trim((string) ($claims['family_name'] ?? ''));
+        if ($lastName === '' && $name !== '') {
+            $parts = preg_split('/\s+/', $name, 2) ?: [];
+            $lastName = $parts[1] ?? '';
+        }
+
+        return mb_substr($lastName, 0, 120);
     }
 
     public function profile(Request $request): Response
@@ -715,6 +785,7 @@ class AppUserController extends Controller
     {
         return [
             'id' => (int) $user['id'],
+            'apple_id' => $user['apple_id'] ?? null,
             'email' => $user['email'],
             'phone' => $user['phone'],
             'first_name' => $user['first_name'],
