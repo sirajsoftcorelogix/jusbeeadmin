@@ -331,8 +331,15 @@ class AppUserController extends Controller
             $user = $users->findByEmail($email);
             if ($user === null) {
                 $name = trim((string) ($claims['name'] ?? ''));
+                [$appleFirstName, $appleLastName] = $this->appleNames($request->input('user'));
                 $firstName = trim($this->string($request->input('first_name')));
                 $lastName = trim($this->string($request->input('last_name')));
+                if ($firstName === '') {
+                    $firstName = $appleFirstName;
+                }
+                if ($lastName === '') {
+                    $lastName = $appleLastName;
+                }
                 if ($firstName === '') {
                     $firstName = trim((string) ($claims['given_name'] ?? ''));
                 }
@@ -406,6 +413,30 @@ class AppUserController extends Controller
             . '#Intent;package=com.jusbeenew;scheme=signinwithapple;end';
 
         return Response::redirect($location, 302);
+    }
+
+    /** @return array{0:string,1:string} */
+    private function appleNames(mixed $value): array
+    {
+        if (is_string($value)) {
+            if (trim($value) === '') {
+                return ['', ''];
+            }
+
+            try {
+                $value = json_decode($value, true, 16, JSON_THROW_ON_ERROR);
+            } catch (\JsonException) {
+                return ['', ''];
+            }
+        }
+        if (!is_array($value) || !is_array($value['name'] ?? null)) {
+            return ['', ''];
+        }
+
+        return [
+            trim($this->string($value['name']['firstName'] ?? null)),
+            trim($this->string($value['name']['lastName'] ?? null)),
+        ];
     }
 
     public function profile(Request $request): Response

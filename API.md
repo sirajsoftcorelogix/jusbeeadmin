@@ -121,7 +121,7 @@ Configure Google IDs in the server environment: `GOOGLE_AUDIENCE_IDS` must conta
 
 Successful requests return the same bearer token and user structure as password login.
 
-For Apple registration, clients may send `first_name` and `last_name` with the first `social-login` request. Apple sends these fields only on the initial authorization. Subsequent requests need only `provider: "apple"` and `id_token`; users are matched by the verified Apple `sub`. Verified `@privaterelay.appleid.com` email addresses are accepted.
+For Apple registration, clients may send the Apple callback's `user` JSON with the first `social-login` request. The backend extracts `name.firstName` and `name.lastName`; top-level `first_name` and `last_name` remain supported. Apple sends names only on the initial authorization. Subsequent requests need only `provider: "apple"` and `id_token`; users are matched by the verified Apple `sub`. Verified `@privaterelay.appleid.com` email addresses are accepted.
 
 The backend generates Apple's separate `client_secret` JWT internally with `App\Services\AppleClientSecretGenerator`. It signs the JWT with the configured P-256 `.p8` key and uses the configured Team ID, Key ID, and Apple Service ID. The generated secret is not exposed through a public API.
 
