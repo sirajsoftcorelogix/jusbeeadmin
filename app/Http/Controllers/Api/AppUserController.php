@@ -390,6 +390,7 @@ class AppUserController extends Controller
         }
 
         if ($user === null) {
+            echo "Creating new user with Apple ID: $appleId, email: $email, first name: $firstName, last name: $lastName\n";
             $id = $users->create(
                 mb_substr($firstName !== '' ? $firstName : 'User', 0, 120),
                 mb_substr($lastName, 0, 120),
