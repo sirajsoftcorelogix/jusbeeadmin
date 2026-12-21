@@ -106,6 +106,8 @@ class TextContent extends Model
                  WHERE id = :id"
             )->execute($fields + ['id' => $id]);
             $this->syncCategories($connection, $fields['slug'], $categorySlugs, (int) $fields['updated_by']);
+            print_r($fields + ['id' => $id]);
+            print_r($categorySlugs);
             $connection->commit();
         } catch (\Throwable $error) {
             if ($connection->inTransaction()) {
@@ -183,7 +185,8 @@ class TextContent extends Model
             "DELETE FROM category_content_map
              WHERE content_slug = :content_slug AND category_slug NOT IN (" . implode(', ', $placeholders) . ')'
         )->execute($parameters);
-
+        echo "DELETE FROM category_content_map
+             WHERE content_slug = :content_slug AND category_slug NOT IN (" . implode(', ', $placeholders) . ')'.'/n';
         $insert = $connection->prepare(
             "INSERT INTO category_content_map (category_slug, content_slug, updated_by)
              VALUES (:category_slug, :content_slug, :updated_by)
