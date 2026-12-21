@@ -98,6 +98,15 @@ class TextContent extends Model
         $connection = $this->db->connection();
         $connection->beginTransaction();
         try {
+            $oldSlugStatement = $connection->prepare(
+                "SELECT slug FROM {$this->table} WHERE id = :id LIMIT 1 FOR UPDATE"
+            );
+            $oldSlugStatement->execute(['id' => $id]);
+            $oldSlug = $oldSlugStatement->fetchColumn();
+            if (!is_string($oldSlug) || $oldSlug === '') {
+                throw new \RuntimeException('Text content could not be loaded for update.');
+            }
+
             $connection->prepare(
                 "UPDATE {$this->table}
                  SET slug = :slug, title = :title, short_test = :short_test,
@@ -105,9 +114,13 @@ class TextContent extends Model
                      activitie_suggessions_id = :activitie_suggessions_id, updated_by = :updated_by
                  WHERE id = :id"
             )->execute($fields + ['id' => $id]);
-            $this->syncCategories($connection, $fields['slug'], $categorySlugs, (int) $fields['updated_by']);
-            print_r($fields + ['id' => $id]);
-            print_r($categorySlugs);
+            $this->syncCategories(
+                $connection,
+                $fields['slug'],
+                $categorySlugs,
+                (int) $fields['updated_by'],
+                $oldSlug
+            );
             $connection->commit();
         } catch (\Throwable $error) {
             if ($connection->inTransaction()) {
@@ -163,34 +176,30 @@ class TextContent extends Model
         return $statement->fetchAll();
     }
 
-    private function syncCategories(\PDO $connection, string $contentSlug, array $categorySlugs, int $updatedBy): void
+    private function syncCategories(
+        \PDO $connection,
+        string $contentSlug,
+        array $categorySlugs,
+        int $updatedBy,
+        ?string $oldContentSlug = null
+    ): void
     {
         $categorySlugs = array_values(array_unique($categorySlugs));
-        if ($categorySlugs === []) {
-            $connection->prepare(
-                "DELETE FROM category_content_map WHERE content_slug = :content_slug"
-            )->execute(['content_slug' => $contentSlug]);
+        $delete = $connection->prepare(
+            "DELETE FROM category_content_map WHERE content_slug = :content_slug"
+        );
+        if ($oldContentSlug !== null && $oldContentSlug !== $contentSlug) {
+            $delete->execute(['content_slug' => $oldContentSlug]);
+        }
+        $delete->execute(['content_slug' => $contentSlug]);
 
+        if ($categorySlugs === []) {
             return;
         }
 
-        $placeholders = [];
-        $parameters = ['content_slug' => $contentSlug];
-        foreach ($categorySlugs as $index => $slug) {
-            $key = 'category_' . $index;
-            $placeholders[] = ':' . $key;
-            $parameters[$key] = $slug;
-        }
-        $connection->prepare(
-            "DELETE FROM category_content_map
-             WHERE content_slug = :content_slug AND category_slug NOT IN (" . implode(', ', $placeholders) . ')'
-        )->execute($parameters);
-        echo "DELETE FROM category_content_map
-             WHERE content_slug = :content_slug AND category_slug NOT IN (" . implode(', ', $placeholders) . ')'.'/n';
         $insert = $connection->prepare(
             "INSERT INTO category_content_map (category_slug, content_slug, updated_by)
-             VALUES (:category_slug, :content_slug, :updated_by)
-             ON DUPLICATE KEY UPDATE updated_by = VALUES(updated_by)"
+             VALUES (:category_slug, :content_slug, :updated_by)"
         );
         foreach ($categorySlugs as $categorySlug) {
             $insert->execute([
