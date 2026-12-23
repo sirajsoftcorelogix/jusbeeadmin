@@ -94,7 +94,7 @@ Accepts exactly one of `email` or `phone` and validates its format. OTPs are cry
 }
 ```
 
-The code shown is an example; each request receives a different code. The actual code is returned only in non-production environments. In production, the endpoint responds with `503` until an email/SMS delivery provider is configured. Apply [`database/ju_app_user_otps.sql`](./database/ju_app_user_otps.sql) before using OTP endpoints.
+The code shown is an example. In local, development, or testing environments, OTP generation uses the default testing code `1234`; the actual code is returned in the response. In production, the endpoint responds with `503` until an email/SMS delivery provider is configured. Apply [`database/ju_app_user_otps.sql`](./database/ju_app_user_otps.sql) before using OTP endpoints.
 
 `POST /api/verify-otp`
 

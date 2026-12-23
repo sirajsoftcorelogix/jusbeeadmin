@@ -12,12 +12,14 @@ class AppUserOtp extends Model
     protected string $table = 'ju_app_user_otps';
 
     public const TTL_MINUTES = 10;
+    public const TEST_OTP = '1234';
     private const MAX_ATTEMPTS = 5;
 
     /** Stores only a hash and returns the generated four-digit code. */
     public function issue(string $identifierType, string $identifier): string
     {
-        $otp = (string) random_int(1000, 9999);
+        $testing = in_array((string) config('app.env'), ['local', 'development', 'testing'], true);
+        $otp = $testing ? self::TEST_OTP : (string) random_int(1000, 9999);
         $expiresAt = date('Y-m-d H:i:s', time() + self::TTL_MINUTES * 60);
         $this->db->connection()->prepare(
             "INSERT INTO {$this->table} (identifier_type, identifier_value, code_hash, expires_at, attempts)
