@@ -48,6 +48,17 @@ class JournalLog extends Model
         return (int) $connection->lastInsertId();
     }
 
+    public function deleteForUser(int $id, int $userId): bool
+    {
+        $statement = $this->db->connection()->prepare(
+            "DELETE FROM {$this->table}
+             WHERE id = :id AND app_user_id = :app_user_id"
+        );
+        $statement->execute(['id' => $id, 'app_user_id' => $userId]);
+
+        return $statement->rowCount() === 1;
+    }
+
     /** @return array{streak_days:int,meditation_minutes:int,journal_entries_count:int,habits_completed_count:int} */
     public function statsForUser(int $userId): array
     {

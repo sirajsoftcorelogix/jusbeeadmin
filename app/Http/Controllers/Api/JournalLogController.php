@@ -73,6 +73,26 @@ class JournalLogController extends Controller
         ], 201);
     }
 
+    public function destroy(string $id, Request $request, JournalLog $journalLogs): Response
+    {
+        $entryId = filter_var($id, FILTER_VALIDATE_INT);
+        if ($entryId === false || $entryId < 1) {
+            return $this->fail('A valid journal log ID is required.', 422, [
+                'id' => 'Provide a positive integer.',
+            ]);
+        }
+
+        $userId = (int) $request->attribute('api_user')['id'];
+        if (!$journalLogs->deleteForUser($entryId, $userId)) {
+            return $this->fail('Journal log not found.', 404);
+        }
+
+        return $this->json([
+            'success' => true,
+            'message' => 'Journal log deleted.',
+        ]);
+    }
+
     private function present(array $entry): array
     {
         return [

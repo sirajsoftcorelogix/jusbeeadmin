@@ -54,6 +54,7 @@ Notification preference endpoints are `POST /api/Set_user_notification` and `GET
 | `POST` | `/api/profile` | App-user bearer token | Same profile update operation |
 | `GET` | `/api/journal-log?type={type}` | App-user bearer token | List the authenticated user's entries of a type |
 | `POST` | `/api/journal-log` | App-user bearer token | Create a journal entry |
+| `DELETE` | `/api/journal-log/{id}` | App-user bearer token | Delete the authenticated user's journal entry |
 | `GET` | `/api/media-categories` | App-user bearer token | List top-level media categories |
 | `GET` | `/api/media-categories/{slug}` | App-user bearer token | Get a category and its child categories |
 | `GET` | `/api/media-categories/{slug}/media` | App-user bearer token | List active media in a category |
@@ -143,6 +144,7 @@ The query string is URL-encoded. Fields that are absent from Apple's callback ar
 | `POST` | `/api/profile` | Bearer token | Same profile update operation |
 | `GET` | `/api/journal-log?type={type}` | Bearer token | List the authenticated user's entries of a type |
 | `POST` | `/api/journal-log` | Bearer token | Create a journal entry |
+| `DELETE` | `/api/journal-log/{id}` | Bearer token | Delete the authenticated user's journal entry |
 | `GET` | `/api/media-categories` | Bearer token | List top-level media categories |
 | `GET` | `/api/media-categories/{slug}` | Bearer token | Get a category and its child categories |
 | `GET` | `/api/media-categories/{slug}/media` | Bearer token | List active media in a category |
@@ -536,6 +538,21 @@ Success response (`201 Created`):
     "favorite": false,
     "added_date_time": "2030-01-01 12:00:00"
   }
+}
+```
+
+### Delete an entry
+
+`DELETE /api/journal-log/{id}`
+
+Requires a bearer token. Only the authenticated user's journal entry is deleted. Returns `404 Not Found` when the ID does not exist or does not belong to the authenticated user.
+
+Success response (`200 OK`):
+
+```json
+{
+  "success": true,
+  "message": "Journal log deleted."
 }
 ```
 

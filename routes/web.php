@@ -88,6 +88,7 @@ $router->get('/api/mood-analytics', [MoodApiController::class, 'analytics'])->mi
 $router->get('/api/mood-suggestions', [MoodApiController::class, 'suggestions'])->middleware(ApiAuthMiddleware::class);
 $router->get('/api/journal-log', [JournalLogController::class, 'index'])->middleware(ApiAuthMiddleware::class);
 $router->post('/api/journal-log', [JournalLogController::class, 'store'])->middleware(ApiAuthMiddleware::class);
+$router->delete('/api/journal-log/{id}', [JournalLogController::class, 'destroy'])->middleware(ApiAuthMiddleware::class);
 $router->post('/api/Set_user_notification', [NotificationSettingsController::class, 'setUserNotification'])->middleware(ApiAuthMiddleware::class);
 $router->get('/api/fetch_user_notification', [NotificationSettingsController::class, 'fetchUserNotification'])->middleware(ApiAuthMiddleware::class);
 $router->post('/api/set_user_notification', [NotificationSettingsController::class, 'setUserNotification'])->middleware(ApiAuthMiddleware::class);
