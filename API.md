@@ -61,6 +61,12 @@ Notification preference endpoints are `POST /api/Set_user_notification` and `GET
 | `PUT` | `/api/reframe-thoughts/{id}` | App-user bearer token | Replace a reframe thought |
 | `PATCH` | `/api/reframe-thoughts/{id}` | App-user bearer token | Partially update a reframe thought |
 | `DELETE` | `/api/reframe-thoughts/{id}` | App-user bearer token | Delete a reframe thought |
+| `GET` | `/api/habit-trackers` | App-user bearer token | List the authenticated user's habit trackers |
+| `POST` | `/api/habit-trackers` | App-user bearer token | Create a habit tracker |
+| `GET` | `/api/habit-trackers/{id}` | App-user bearer token | Get a habit tracker |
+| `PUT` | `/api/habit-trackers/{id}` | App-user bearer token | Replace a habit tracker |
+| `PATCH` | `/api/habit-trackers/{id}` | App-user bearer token | Partially update a habit tracker |
+| `DELETE` | `/api/habit-trackers/{id}` | App-user bearer token | Delete a habit tracker |
 | `GET` | `/api/media-categories` | App-user bearer token | List top-level media categories |
 | `GET` | `/api/media-categories/{slug}` | App-user bearer token | Get a category and its child categories |
 | `GET` | `/api/media-categories/{slug}/media` | App-user bearer token | List active media in a category |
@@ -157,6 +163,12 @@ The query string is URL-encoded. Fields that are absent from Apple's callback ar
 | `PUT` | `/api/reframe-thoughts/{id}` | Bearer token | Replace a reframe thought |
 | `PATCH` | `/api/reframe-thoughts/{id}` | Bearer token | Partially update a reframe thought |
 | `DELETE` | `/api/reframe-thoughts/{id}` | Bearer token | Delete a reframe thought |
+| `GET` | `/api/habit-trackers` | Bearer token | List the authenticated user's habit trackers |
+| `POST` | `/api/habit-trackers` | Bearer token | Create a habit tracker |
+| `GET` | `/api/habit-trackers/{id}` | Bearer token | Get a habit tracker |
+| `PUT` | `/api/habit-trackers/{id}` | Bearer token | Replace a habit tracker |
+| `PATCH` | `/api/habit-trackers/{id}` | Bearer token | Partially update a habit tracker |
+| `DELETE` | `/api/habit-trackers/{id}` | Bearer token | Delete a habit tracker |
 | `GET` | `/api/media-categories` | Bearer token | List top-level media categories |
 | `GET` | `/api/media-categories/{slug}` | Bearer token | Get a category and its child categories |
 | `GET` | `/api/media-categories/{slug}/media` | Bearer token | List active media in a category |
@@ -603,6 +615,41 @@ Returns `201 Created` with the saved record.
 - `DELETE /api/reframe-thoughts/{id}` deletes one owned entry.
 
 Every record includes `id`, `app_user_id`, the four text fields, `added_date_time`, and `updated_date_time`. Entries belonging to another user are treated as not found.
+
+## Habit trackers
+
+These authenticated APIs manage habit trackers owned by the current app user. The `category_id` must be a valid category returned by the media-categories APIs. Create the `habit_trackers` table with [`database/habit_trackers.sql`](./database/habit_trackers.sql).
+
+### List habit trackers
+
+`GET /api/habit-trackers`
+
+Returns the authenticated user's entries, newest first.
+
+### Create a habit tracker
+
+`POST /api/habit-trackers`
+
+All fields are required:
+
+```json
+{
+  "title": "Morning walk",
+  "description": "Walk for 20 minutes before breakfast.",
+  "category_id": 8
+}
+```
+
+Returns `201 Created` with the saved record.
+
+### Get, update, or delete one habit tracker
+
+- `GET /api/habit-trackers/{id}` returns one owned entry.
+- `PUT /api/habit-trackers/{id}` replaces `title`, `description`, and `category_id`.
+- `PATCH /api/habit-trackers/{id}` updates one or more fields.
+- `DELETE /api/habit-trackers/{id}` deletes one owned entry.
+
+Every record includes `id`, `app_user_id`, `title`, `description`, `category_id`, `added_date_time`, and `updated_date_time`. Entries belonging to another user are treated as not found.
 
 ## Notification settings
 
