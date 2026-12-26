@@ -101,6 +101,8 @@ Protected (header `Authorization: Bearer <token>`; handled by `ApiAuthMiddleware
 - `POST /api/logout` - revoke the current token
 - `POST /api/logout-all` - revoke every token of the user
 
+Reframe thoughts are stored in `reframe_thoughts`, scoped by `app_user_id`, and managed through authenticated `GET`, `POST`, `PUT`, `PATCH`, and `DELETE` routes at `/api/reframe-thoughts`. Create the table with `database/reframe_thoughts.sql` after `ju_app_users` exists.
+
 Create the journal table with `database/journal_log.sql`. Mood activity selections are stored in `mood_activity_suggestions`; create it with `database/mood_activity_suggestions.sql`. Admins configure activities by mood under **Moods tracker activities**, and `GET /api/mood-suggestions?mood={id}` returns only the selected activities for that mood.
 Notification preferences are stored per app user in `Notification_settings`; create the table with `database/notification_settings.sql`. For an existing table with the previous mixed-case fields, run `database/migrate_notification_settings_lowercase_fields.sql`. Authenticated app APIs can set preferences using `POST /api/Set_user_notification` and fetch them using `GET /api/fetch_user_notification`; see [API.md](./API.md).
 The media endpoints require the app user's bearer token and return active media only. See [API.md](./API.md) for request conventions and response examples.

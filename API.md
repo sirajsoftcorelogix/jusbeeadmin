@@ -55,6 +55,12 @@ Notification preference endpoints are `POST /api/Set_user_notification` and `GET
 | `GET` | `/api/journal-log?type={type}` | App-user bearer token | List the authenticated user's entries of a type |
 | `POST` | `/api/journal-log` | App-user bearer token | Create a journal entry |
 | `DELETE` | `/api/journal-log/{id}` | App-user bearer token | Delete the authenticated user's journal entry |
+| `GET` | `/api/reframe-thoughts` | App-user bearer token | List the authenticated user's reframe thoughts |
+| `POST` | `/api/reframe-thoughts` | App-user bearer token | Create a reframe thought |
+| `GET` | `/api/reframe-thoughts/{id}` | App-user bearer token | Get a reframe thought |
+| `PUT` | `/api/reframe-thoughts/{id}` | App-user bearer token | Replace a reframe thought |
+| `PATCH` | `/api/reframe-thoughts/{id}` | App-user bearer token | Partially update a reframe thought |
+| `DELETE` | `/api/reframe-thoughts/{id}` | App-user bearer token | Delete a reframe thought |
 | `GET` | `/api/media-categories` | App-user bearer token | List top-level media categories |
 | `GET` | `/api/media-categories/{slug}` | App-user bearer token | Get a category and its child categories |
 | `GET` | `/api/media-categories/{slug}/media` | App-user bearer token | List active media in a category |
@@ -145,6 +151,12 @@ The query string is URL-encoded. Fields that are absent from Apple's callback ar
 | `GET` | `/api/journal-log?type={type}` | Bearer token | List the authenticated user's entries of a type |
 | `POST` | `/api/journal-log` | Bearer token | Create a journal entry |
 | `DELETE` | `/api/journal-log/{id}` | Bearer token | Delete the authenticated user's journal entry |
+| `GET` | `/api/reframe-thoughts` | Bearer token | List the authenticated user's reframe thoughts |
+| `POST` | `/api/reframe-thoughts` | Bearer token | Create a reframe thought |
+| `GET` | `/api/reframe-thoughts/{id}` | Bearer token | Get a reframe thought |
+| `PUT` | `/api/reframe-thoughts/{id}` | Bearer token | Replace a reframe thought |
+| `PATCH` | `/api/reframe-thoughts/{id}` | Bearer token | Partially update a reframe thought |
+| `DELETE` | `/api/reframe-thoughts/{id}` | Bearer token | Delete a reframe thought |
 | `GET` | `/api/media-categories` | Bearer token | List top-level media categories |
 | `GET` | `/api/media-categories/{slug}` | Bearer token | Get a category and its child categories |
 | `GET` | `/api/media-categories/{slug}/media` | Bearer token | List active media in a category |
@@ -555,6 +567,42 @@ Success response (`200 OK`):
   "message": "Journal log deleted."
 }
 ```
+
+## Reframe thoughts
+
+These authenticated APIs manage reframe thoughts owned by the current app user. Create the `reframe_thoughts` table with [`database/reframe_thoughts.sql`](./database/reframe_thoughts.sql).
+
+### List reframe thoughts
+
+`GET /api/reframe-thoughts`
+
+Returns the authenticated user's entries, newest first.
+
+### Create a reframe thought
+
+`POST /api/reframe-thoughts`
+
+All four text fields are required:
+
+```json
+{
+  "negative_thought": "I always fail.",
+  "support_evidence": "I completed several tasks successfully.",
+  "against_evidence": "One difficult task does not define every outcome.",
+  "realistic_thought": "I sometimes struggle, but I can learn and improve."
+}
+```
+
+Returns `201 Created` with the saved record.
+
+### Get, update, or delete one reframe thought
+
+- `GET /api/reframe-thoughts/{id}` returns one owned entry.
+- `PUT /api/reframe-thoughts/{id}` replaces all four fields.
+- `PATCH /api/reframe-thoughts/{id}` updates one or more fields.
+- `DELETE /api/reframe-thoughts/{id}` deletes one owned entry.
+
+Every record includes `id`, `app_user_id`, the four text fields, `added_date_time`, and `updated_date_time`. Entries belonging to another user are treated as not found.
 
 ## Notification settings
 
