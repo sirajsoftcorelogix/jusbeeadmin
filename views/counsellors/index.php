@@ -83,6 +83,15 @@ $e = static fn (mixed $value): string => htmlspecialchars((string) $value, ENT_Q
                             <label for="discovery_fee">Discovery fee</label>
                             <input id="discovery_fee" name="discovery_fee" type="number" min="0" max="99999999.99" step="0.01" value="<?= $e($formValues['discovery_fee'] ?? '0.00') ?>" required>
 
+                            <fieldset>
+                                <legend>Services and preferences</legend>
+                                <label><input type="checkbox" name="online" value="1"<?= !empty($formValues['online']) ? ' checked' : '' ?>> Online</label>
+                                <label><input type="checkbox" name="in_person" value="1"<?= !empty($formValues['in_person']) ? ' checked' : '' ?>> In-person</label>
+                                <label><input type="checkbox" name="nearby" value="1"<?= !empty($formValues['nearby']) ? ' checked' : '' ?>> Nearby</label>
+                                <label><input type="checkbox" name="affordable" value="1"<?= !empty($formValues['affordable']) ? ' checked' : '' ?>> Affordable</label>
+                                <label><input type="checkbox" name="hindi" value="1"<?= !empty($formValues['hindi']) ? ' checked' : '' ?>> Hindi</label>
+                            </fieldset>
+
                             <button type="submit" class="primary-button"><?= $editing ? 'Save changes' : 'Create counsellor' ?></button>
                         </form>
                     </section>

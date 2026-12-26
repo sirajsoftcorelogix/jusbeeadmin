@@ -975,6 +975,11 @@ Returns `200 OK`, with an empty `counsellors` array when no counsellors are veri
       "expertise": "Stress management, sleep",
       "standard_fee": 85,
       "discovery_fee": 0,
+      "online": true,
+      "in_person": true,
+      "nearby": false,
+      "affordable": true,
+      "hindi": true,
       "added_date_time": "2030-01-01 10:00:00",
       "updated_date_time": "2030-01-02 10:00:00"
     }
@@ -988,4 +993,4 @@ Returns `200 OK`, with an empty `counsellors` array when no counsellors are veri
 
 Returns `200 OK` with a `counsellor` object using the same fields as a list item. Unknown IDs, invalid IDs, and unverified counsellors return `404 Not Found`. Thumbnail paths are relative to the application base URL.
 
-Create the counsellor table with `database/counsellors.sql` after `ju_users` exists. Admins can manage counsellor profiles at `/counsellors`; profile thumbnails accept WebP or JPEG.
+Create the counsellor table with `database/counsellors.sql` after `ju_users` exists. Existing installations should run `database/migrate_add_counsellor_filters.sql`. Admins can manage counsellor profiles, verification, fees, online/in-person/nearby/affordable/Hindi flags, and WebP/JPEG profile thumbnails at `/counsellors`.

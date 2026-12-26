@@ -149,6 +149,11 @@ class CounsellorController extends Controller
             'expertise' => $text($request->input('expertise')) ?: null,
             'standard_fee' => $fee($request->input('standard_fee')),
             'discovery_fee' => $fee($request->input('discovery_fee')),
+            'online' => $request->input('online') === '1' ? 1 : 0,
+            'in_person' => $request->input('in_person') === '1' ? 1 : 0,
+            'nearby' => $request->input('nearby') === '1' ? 1 : 0,
+            'affordable' => $request->input('affordable') === '1' ? 1 : 0,
+            'hindi' => $request->input('hindi') === '1' ? 1 : 0,
         ];
     }
 

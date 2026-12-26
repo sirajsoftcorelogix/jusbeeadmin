@@ -51,10 +51,12 @@ class Counsellor extends Model
         $statement = $this->db->connection()->prepare(
             "INSERT INTO {$this->table} (
                 consellor_name, profile_thumbnail, qualifications, email, phone,
-                verifies, biography, expertise, standard_fee, discovery_fee, updated_by
+                verifies, biography, expertise, standard_fee, discovery_fee,
+                online, in_person, nearby, affordable, hindi, updated_by
              ) VALUES (
                 :consellor_name, :profile_thumbnail, :qualifications, :email, :phone,
-                :verifies, :biography, :expertise, :standard_fee, :discovery_fee, :updated_by
+                :verifies, :biography, :expertise, :standard_fee, :discovery_fee,
+                :online, :in_person, :nearby, :affordable, :hindi, :updated_by
              )"
         );
         $statement->execute($fields);
@@ -69,7 +71,9 @@ class Counsellor extends Model
              SET consellor_name = :consellor_name, profile_thumbnail = :profile_thumbnail,
                  qualifications = :qualifications, email = :email, phone = :phone,
                  verifies = :verifies, biography = :biography, expertise = :expertise,
-                 standard_fee = :standard_fee, discovery_fee = :discovery_fee, updated_by = :updated_by
+                 standard_fee = :standard_fee, discovery_fee = :discovery_fee,
+                 online = :online, in_person = :in_person, nearby = :nearby,
+                 affordable = :affordable, hindi = :hindi, updated_by = :updated_by
              WHERE id = :id"
         );
         $statement->execute($fields + ['id' => $id]);
@@ -85,6 +89,7 @@ class Counsellor extends Model
         $statement = $this->db->connection()->query(
             "SELECT id, consellor_name, profile_thumbnail, qualifications, email, phone,
                     verifies, biography, expertise, standard_fee, discovery_fee,
+                    online, in_person, nearby, affordable, hindi,
                     added_date_time, updated_date_time
              FROM {$this->table}
              WHERE verifies = 'Y'
@@ -99,6 +104,7 @@ class Counsellor extends Model
         $statement = $this->db->connection()->prepare(
             "SELECT id, consellor_name, profile_thumbnail, qualifications, email, phone,
                     verifies, biography, expertise, standard_fee, discovery_fee,
+                    online, in_person, nearby, affordable, hindi,
                     added_date_time, updated_date_time
              FROM {$this->table} WHERE id = :id AND verifies = 'Y' LIMIT 1"
         );

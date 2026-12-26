@@ -40,6 +40,11 @@ class CounsellorController extends Controller
         $counsellor['id'] = (int) $counsellor['id'];
         $counsellor['standard_fee'] = (float) $counsellor['standard_fee'];
         $counsellor['discovery_fee'] = (float) $counsellor['discovery_fee'];
+        $counsellor['online'] = (bool) $counsellor['online'];
+        $counsellor['in_person'] = (bool) $counsellor['in_person'];
+        $counsellor['nearby'] = (bool) $counsellor['nearby'];
+        $counsellor['affordable'] = (bool) $counsellor['affordable'];
+        $counsellor['hindi'] = (bool) $counsellor['hindi'];
 
         return $counsellor;
     }
