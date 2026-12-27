@@ -202,6 +202,7 @@ class HabitTrackerController extends Controller
             'title' => $entry['title'],
             'description' => $entry['description'],
             'category_id' => (int) $entry['category_id'],
+            'category_name' => $entry['category_name'],
             'added_date_time' => $entry['added_date_time'],
             'updated_date_time' => $entry['updated_date_time'],
         ];

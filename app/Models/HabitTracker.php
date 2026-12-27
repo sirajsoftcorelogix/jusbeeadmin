@@ -13,11 +13,14 @@ class HabitTracker extends Model
     public function listForUser(int $userId): array
     {
         $statement = $this->db->connection()->prepare(
-            "SELECT id, app_user_id, title, description, category_id,
-                    added_date_time, updated_date_time
-             FROM {$this->table}
-             WHERE app_user_id = :app_user_id
-             ORDER BY added_date_time DESC, id DESC"
+            "SELECT habit.id, habit.app_user_id, habit.title, habit.description,
+                    habit.category_id, category.category_name,
+                    habit.added_date_time, habit.updated_date_time
+             FROM {$this->table} habit
+             INNER JOIN media_categories category
+                ON category.category_id = habit.category_id
+             WHERE habit.app_user_id = :app_user_id
+             ORDER BY habit.added_date_time DESC, habit.id DESC"
         );
         $statement->execute(['app_user_id' => $userId]);
 
@@ -27,10 +30,13 @@ class HabitTracker extends Model
     public function findForUser(int $id, int $userId): ?array
     {
         $statement = $this->db->connection()->prepare(
-            "SELECT id, app_user_id, title, description, category_id,
-                    added_date_time, updated_date_time
-             FROM {$this->table}
-             WHERE id = :id AND app_user_id = :app_user_id
+            "SELECT habit.id, habit.app_user_id, habit.title, habit.description,
+                    habit.category_id, category.category_name,
+                    habit.added_date_time, habit.updated_date_time
+             FROM {$this->table} habit
+             INNER JOIN media_categories category
+                ON category.category_id = habit.category_id
+             WHERE habit.id = :id AND habit.app_user_id = :app_user_id
              LIMIT 1"
         );
         $statement->execute(['id' => $id, 'app_user_id' => $userId]);

@@ -649,7 +649,7 @@ Returns `201 Created` with the saved record.
 - `PATCH /api/habit-trackers/{id}` updates one or more fields.
 - `DELETE /api/habit-trackers/{id}` deletes one owned entry.
 
-Every record includes `id`, `app_user_id`, `title`, `description`, `category_id`, `added_date_time`, and `updated_date_time`. Entries belonging to another user are treated as not found.
+Every record includes `id`, `app_user_id`, `title`, `description`, `category_id`, `category_name`, `added_date_time`, and `updated_date_time`. Entries belonging to another user are treated as not found.
 
 ## Notification settings
 
