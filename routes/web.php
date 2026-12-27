@@ -99,6 +99,7 @@ $router->patch('/api/reframe-thoughts/{id}', [ReframeThoughtController::class, '
 $router->delete('/api/reframe-thoughts/{id}', [ReframeThoughtController::class, 'destroy'])->middleware(ApiAuthMiddleware::class);
 $router->get('/api/habit-trackers', [HabitTrackerController::class, 'index'])->middleware(ApiAuthMiddleware::class);
 $router->post('/api/habit-trackers', [HabitTrackerController::class, 'store'])->middleware(ApiAuthMiddleware::class);
+$router->post('/api/habit-trackers/{id}', [HabitTrackerController::class, 'saveDoNotRepeat'])->middleware(ApiAuthMiddleware::class);
 $router->get('/api/habit-trackers/{id}', [HabitTrackerController::class, 'show'])->middleware(ApiAuthMiddleware::class);
 $router->put('/api/habit-trackers/{id}', [HabitTrackerController::class, 'update'])->middleware(ApiAuthMiddleware::class);
 $router->patch('/api/habit-trackers/{id}', [HabitTrackerController::class, 'update'])->middleware(ApiAuthMiddleware::class);

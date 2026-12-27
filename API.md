@@ -61,8 +61,9 @@ Notification preference endpoints are `POST /api/Set_user_notification` and `GET
 | `PUT` | `/api/reframe-thoughts/{id}` | App-user bearer token | Replace a reframe thought |
 | `PATCH` | `/api/reframe-thoughts/{id}` | App-user bearer token | Partially update a reframe thought |
 | `DELETE` | `/api/reframe-thoughts/{id}` | App-user bearer token | Delete a reframe thought |
-| `GET` | `/api/habit-trackers` | App-user bearer token | List the authenticated user's habit trackers |
+| `GET` | `/api/habit-trackers?is_completed={true|false}` | App-user bearer token | List habit trackers, optionally filtered by completion |
 | `POST` | `/api/habit-trackers` | App-user bearer token | Create a habit tracker |
+| `POST` | `/api/habit-trackers/{id}` | App-user bearer token | Save the do-not-repeat flag for a habit tracker |
 | `GET` | `/api/habit-trackers/{id}` | App-user bearer token | Get a habit tracker |
 | `PUT` | `/api/habit-trackers/{id}` | App-user bearer token | Replace a habit tracker |
 | `PATCH` | `/api/habit-trackers/{id}` | App-user bearer token | Partially update a habit tracker |
@@ -163,8 +164,9 @@ The query string is URL-encoded. Fields that are absent from Apple's callback ar
 | `PUT` | `/api/reframe-thoughts/{id}` | Bearer token | Replace a reframe thought |
 | `PATCH` | `/api/reframe-thoughts/{id}` | Bearer token | Partially update a reframe thought |
 | `DELETE` | `/api/reframe-thoughts/{id}` | Bearer token | Delete a reframe thought |
-| `GET` | `/api/habit-trackers` | Bearer token | List the authenticated user's habit trackers |
+| `GET` | `/api/habit-trackers?is_completed={true|false}` | Bearer token | List habit trackers, optionally filtered by completion |
 | `POST` | `/api/habit-trackers` | Bearer token | Create a habit tracker |
+| `POST` | `/api/habit-trackers/{id}` | Bearer token | Save the do-not-repeat flag for a habit tracker |
 | `GET` | `/api/habit-trackers/{id}` | Bearer token | Get a habit tracker |
 | `PUT` | `/api/habit-trackers/{id}` | Bearer token | Replace a habit tracker |
 | `PATCH` | `/api/habit-trackers/{id}` | Bearer token | Partially update a habit tracker |
@@ -622,34 +624,50 @@ These authenticated APIs manage habit trackers owned by the current app user. Th
 
 ### List habit trackers
 
-`GET /api/habit-trackers`
+`GET /api/habit-trackers?is_completed=true`
 
-Returns the authenticated user's entries, newest first.
+Returns the authenticated user's entries, newest first. Omit `is_completed` to return all entries. Use `is_completed=true` or `is_completed=false` to filter completed or incomplete habits.
 
 ### Create a habit tracker
 
 `POST /api/habit-trackers`
 
-All fields are required:
+The title, description, and category fields are required. `is_completed` and `do_not_repeat` are optional and default to `false`:
 
 ```json
 {
   "title": "Morning walk",
   "description": "Walk for 20 minutes before breakfast.",
-  "category_id": 8
+  "category_id": 8,
+  "is_completed": false,
+  "do_not_repeat": true
 }
 ```
 
 Returns `201 Created` with the saved record.
 
+### Save do-not-repeat flag
+
+`POST /api/habit-trackers/{id}`
+
+Send the habit tracker ID in the URL and a boolean `do_not_repeat` value:
+
+```json
+{
+  "do_not_repeat": true
+}
+```
+
+Returns the saved habit tracker record.
+
 ### Get, update, or delete one habit tracker
 
 - `GET /api/habit-trackers/{id}` returns one owned entry.
-- `PUT /api/habit-trackers/{id}` replaces `title`, `description`, and `category_id`.
+- `PUT /api/habit-trackers/{id}` replaces `title`, `description`, `category_id`, `is_completed`, and `do_not_repeat`. Missing flags default to `false`.
 - `PATCH /api/habit-trackers/{id}` updates one or more fields.
 - `DELETE /api/habit-trackers/{id}` deletes one owned entry.
 
-Every record includes `id`, `app_user_id`, `title`, `description`, `category_id`, `category_name`, `added_date_time`, and `updated_date_time`. Entries belonging to another user are treated as not found.
+Every record includes `id`, `app_user_id`, `title`, `description`, `category_id`, `category_name`, `is_completed`, `do_not_repeat`, `added_date_time`, and `updated_date_time`. Entries belonging to another user are treated as not found.
 
 ## Notification settings
 

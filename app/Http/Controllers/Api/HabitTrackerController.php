@@ -14,10 +14,21 @@ class HabitTrackerController extends Controller
 {
     public function index(Request $request, HabitTracker $habits): Response
     {
+        $isCompleted = null;
+        $filter = $request->query('is_completed');
+        if ($filter !== null) {
+            $isCompleted = $this->booleanValue($filter);
+            if ($isCompleted === null) {
+                return $this->fail('A valid is_completed filter is required.', 422, [
+                    'is_completed' => 'Allowed values: true, false, 1, 0.',
+                ]);
+            }
+        }
+
         $userId = (int) $request->attribute('api_user')['id'];
         $entries = array_map(
             fn (array $entry): array => $this->present($entry),
-            $habits->listForUser($userId)
+            $habits->listForUser($userId, $isCompleted)
         );
 
         return $this->json(['success' => true, 'habit_trackers' => $entries]);
@@ -49,6 +60,8 @@ class HabitTrackerController extends Controller
         MediaCategory $categories
     ): Response {
         $input = $this->input($request);
+        $input['is_completed'] ??= false;
+        $input['do_not_repeat'] ??= false;
         $errors = $this->validateFields($input, true, $categories);
         if ($errors !== []) {
             return $this->fail('Validation failed.', 422, $errors);
@@ -82,6 +95,10 @@ class HabitTrackerController extends Controller
         }
 
         $input = $this->input($request);
+        if ($request->isMethod('PUT')) {
+            $input['is_completed'] ??= false;
+            $input['do_not_repeat'] ??= false;
+        }
         $errors = $this->validateFields($input, $request->isMethod('PUT'), $categories);
         if ($errors !== []) {
             return $this->fail('Validation failed.', 422, $errors);
@@ -127,6 +144,45 @@ class HabitTrackerController extends Controller
         ]);
     }
 
+    public function saveDoNotRepeat(
+        string $id,
+        Request $request,
+        HabitTracker $habits
+    ): Response {
+        $entryId = $this->entryId($id);
+        if ($entryId === null) {
+            return $this->fail('A valid habit tracker ID is required.', 422, [
+                'id' => 'Provide a positive integer.',
+            ]);
+        }
+
+        $doNotRepeat = $this->booleanValue($request->input('do_not_repeat'));
+        if ($doNotRepeat === null) {
+            return $this->fail('Validation failed.', 422, [
+                'do_not_repeat' => 'Provide a boolean value.',
+            ]);
+        }
+
+        $userId = (int) $request->attribute('api_user')['id'];
+        if ($habits->findForUser($entryId, $userId) === null) {
+            return $this->fail('Habit tracker not found.', 404);
+        }
+        if (!$habits->updateDoNotRepeatForUser($entryId, $userId, $doNotRepeat)) {
+            return $this->fail('Habit tracker could not be updated.', 500);
+        }
+
+        $entry = $habits->findForUser($entryId, $userId);
+        if ($entry === null) {
+            throw new \RuntimeException('Habit tracker was updated but could not be loaded.');
+        }
+
+        return $this->json([
+            'success' => true,
+            'message' => 'Do-not-repeat flag updated.',
+            'habit_tracker' => $this->present($entry),
+        ]);
+    }
+
     private function input(Request $request): array
     {
         $input = [];
@@ -148,6 +204,13 @@ class HabitTrackerController extends Controller
                 : false;
         }
 
+        foreach (['is_completed', 'do_not_repeat'] as $field) {
+            $value = $request->input($field);
+            if ($value !== null) {
+                $input[$field] = $this->booleanValue($value);
+            }
+        }
+
         return $input;
     }
 
@@ -158,7 +221,7 @@ class HabitTrackerController extends Controller
         MediaCategory $categories
     ): array {
         $errors = [];
-        foreach (['title', 'description', 'category_id'] as $field) {
+        foreach (['title', 'description', 'category_id', 'is_completed', 'do_not_repeat'] as $field) {
             if (!array_key_exists($field, $input)) {
                 if ($requireAll) {
                     $errors[$field] = 'This field is required.';
@@ -169,6 +232,10 @@ class HabitTrackerController extends Controller
             if ($field === 'category_id') {
                 if ($input[$field] === false || $categories->find($input[$field]) === null) {
                     $errors[$field] = 'Provide a valid media category ID.';
+                }
+            } elseif (in_array($field, ['is_completed', 'do_not_repeat'], true)) {
+                if ($input[$field] === null) {
+                    $errors[$field] = 'Provide a boolean value.';
                 }
             } elseif (
                 !is_string($input[$field])
@@ -194,6 +261,25 @@ class HabitTrackerController extends Controller
         return $entryId !== false && $entryId > 0 ? $entryId : null;
     }
 
+    private function booleanValue(mixed $value): ?bool
+    {
+        if (is_bool($value)) {
+            return $value;
+        }
+        if (is_int($value) && ($value === 0 || $value === 1)) {
+            return $value === 1;
+        }
+        if (is_string($value)) {
+            return match (strtolower(trim($value))) {
+                'true', '1' => true,
+                'false', '0' => false,
+                default => null,
+            };
+        }
+
+        return null;
+    }
+
     private function present(array $entry): array
     {
         return [
@@ -203,6 +289,8 @@ class HabitTrackerController extends Controller
             'description' => $entry['description'],
             'category_id' => (int) $entry['category_id'],
             'category_name' => $entry['category_name'],
+            'is_completed' => (bool) $entry['is_completed'],
+            'do_not_repeat' => (bool) $entry['do_not_repeat'],
             'added_date_time' => $entry['added_date_time'],
             'updated_date_time' => $entry['updated_date_time'],
         ];
