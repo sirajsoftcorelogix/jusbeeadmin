@@ -72,6 +72,8 @@ Text content is stored in `text_content`, categorized with `Content_Categories`,
 
 Counsellors are stored in `Counsellors`; initialize the table with `database/counsellors.sql` after `ju_users` exists. Existing installations should run `database/migrate_add_counsellor_filters.sql`. Admins manage counsellor profiles, verification status, fees, online/in-person/nearby/affordable/Hindi flags, and WebP/JPEG profile thumbnails at `/counsellors`. Authenticated app APIs expose only verified counsellors via `GET /api/counsellors` and `GET /api/counsellors/{id}`. The requested `/api/conselor_list` and `/api/conselor_by_id/{id}` aliases are also available; see [API.md](./API.md).
 
+Suggested activity sets are configured at `/suggested-activities` for each mood and complexity stage. The admin selects three existing activity references, sequence, and active status; the app receives deterministic, saved recommendations through `POST /api/mood-log` and `GET /api/mood-log/{id}/suggested-activities`. Existing installations should run `database/migrate_add_activity_target_url.sql` and `database/migrate_suggested_activities.sql`.
+
 Riyaz records are stored in `Riyaz`; initialize the table with `database/riyaz.sql` after `ju_library` and `ju_users` exist. Admins can add records at `/riyaz`, linking a library media item to a valid JSON file uploaded under `public/uploads/riyaz/` (maximum 10 MB).
 
 ## App Users (admin)

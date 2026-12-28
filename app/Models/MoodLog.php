@@ -18,6 +18,12 @@ class MoodLog extends Model
         'happy_joyous' => ['label' => 'Happy / Joyous', 'scale' => 5],
     ];
 
+    public const STAGES = [
+        'beginner' => 'Beginner',
+        'intermediate' => 'Intermediate',
+        'advanced' => 'Advanced',
+    ];
+
     public const SUGGESTIONS = [
         'Write' => [
             'Daily journal',
@@ -51,11 +57,16 @@ class MoodLog extends Model
         int $score,
         ?string $note,
         array $tags,
-        string $loggedOn
+        string $loggedOn,
+        string $stage = 'beginner',
+        array $suggestedActivities = []
     ): array {
         $statement = $this->db->connection()->prepare(
-            "INSERT INTO {$this->table} (app_user_id, logged_on, mood_id, score, note, tags)
-             VALUES (:app_user_id, :logged_on, :mood_id, :score, :note, :tags)
+            "INSERT INTO {$this->table}
+                (app_user_id, logged_on, mood_id, stage, score, note, tags, suggested_activities)
+             VALUES
+                (:app_user_id, :logged_on, :mood_id, :stage, :score, :note, :tags,
+                 :suggested_activities)
              ON DUPLICATE KEY UPDATE
                 mood_id = VALUES(mood_id),
                 score = VALUES(score),
@@ -67,9 +78,13 @@ class MoodLog extends Model
             'app_user_id' => $userId,
             'logged_on' => $loggedOn,
             'mood_id' => $moodId,
+            'stage' => $stage,
             'score' => $score,
             'note' => $note,
             'tags' => json_encode($tags, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_THROW_ON_ERROR),
+            'suggested_activities' => $suggestedActivities === []
+                ? null
+                : json_encode($suggestedActivities, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_THROW_ON_ERROR),
         ]);
 
         return $this->findForUserAndDate($userId, $loggedOn)
@@ -79,7 +94,8 @@ class MoodLog extends Model
     public function findForUserAndDate(int $userId, string $loggedOn): ?array
     {
         $statement = $this->db->connection()->prepare(
-            "SELECT id, mood_id, score, note, tags, logged_on, created_at, updated_at
+            "SELECT id, mood_id, stage, score, note, tags, suggested_activities,
+                    logged_on, created_at, updated_at
              FROM {$this->table}
              WHERE app_user_id = :app_user_id AND logged_on = :logged_on
              LIMIT 1"
@@ -90,10 +106,26 @@ class MoodLog extends Model
         return $row !== false ? $this->present($row) : null;
     }
 
+    public function findForUserById(int $userId, int $id): ?array
+    {
+        $statement = $this->db->connection()->prepare(
+            "SELECT id, mood_id, stage, score, note, tags, suggested_activities,
+                    logged_on, created_at, updated_at
+             FROM {$this->table}
+             WHERE app_user_id = :app_user_id AND id = :id
+             LIMIT 1"
+        );
+        $statement->execute(['app_user_id' => $userId, 'id' => $id]);
+        $row = $statement->fetch();
+
+        return $row !== false ? $this->present($row) : null;
+    }
+
     public function latestForUser(int $userId): ?array
     {
         $statement = $this->db->connection()->prepare(
-            "SELECT id, mood_id, score, note, tags, logged_on, created_at, updated_at
+            "SELECT id, mood_id, stage, score, note, tags, suggested_activities,
+                    logged_on, created_at, updated_at
              FROM {$this->table}
              WHERE app_user_id = :app_user_id
              ORDER BY logged_on DESC, updated_at DESC, id DESC
@@ -183,11 +215,16 @@ class MoodLog extends Model
     private function present(array $row): array
     {
         $tags = json_decode((string) $row['tags'], true, 512, JSON_THROW_ON_ERROR);
+        $suggestedActivities = $row['suggested_activities'] === null
+            ? []
+            : json_decode((string) $row['suggested_activities'], true, 512, JSON_THROW_ON_ERROR);
 
         return [
             'id' => (int) $row['id'],
             'mood_id' => $row['mood_id'],
             'mood' => self::MOODS[$row['mood_id']]['label'],
+            'stage' => $row['stage'],
+            'suggested_activities' => $suggestedActivities,
             'score' => (int) $row['score'],
             'note' => $row['note'],
             'tags' => $tags,

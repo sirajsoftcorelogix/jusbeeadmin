@@ -13,7 +13,7 @@ class ActivitieSuggession extends Model
     public function all(): array
     {
         $statement = $this->db->connection()->query(
-            "SELECT id, category, activity FROM {$this->table}
+            "SELECT id, category, activity, target_url FROM {$this->table}
              ORDER BY category, activity, id"
         );
 

@@ -16,28 +16,29 @@ CREATE TABLE IF NOT EXISTS activitie_suggessions (
     id BIGINT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
     category VARCHAR(50) NOT NULL,
     activity VARCHAR(120) NOT NULL,
+    target_url VARCHAR(500) NULL,
     created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
     UNIQUE KEY uq_activitie_suggessions_category_activity (category, activity)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
 
-INSERT INTO activitie_suggessions (category, activity) VALUES
-    ('Write', 'Daily journal'),
-    ('Write', 'Gratitude journal'),
-    ('Write', 'Reframe thoughts'),
-    ('Write', 'Worry tree'),
-    ('Write', 'Dream diary'),
-    ('Breathe', 'Calm breathing'),
-    ('Breathe', 'Pranayama'),
-    ('Breathe', 'Meditate'),
-    ('Move', 'Yoga'),
-    ('Move', 'Riyaz'),
-    ('Listen', 'Sound of India track'),
-    ('Listen', 'Nature sound'),
-    ('Listen', 'Music'),
-    ('Listen', 'Noise generator'),
-    ('Listen', 'Poetry'),
-    ('Listen', 'Story')
-ON DUPLICATE KEY UPDATE category = VALUES(category);
+INSERT INTO activitie_suggessions (category, activity, target_url) VALUES
+    ('Write', 'Daily journal', '/api/journal-log?type=journal'),
+    ('Write', 'Gratitude journal', '/api/journal-log?type=graditude'),
+    ('Write', 'Reframe thoughts', '/api/reframe-thoughts'),
+    ('Write', 'Worry tree', '/api/journal-log?type=worry_tree'),
+    ('Write', 'Dream diary', '/api/journal-log?type=dialy_dream'),
+    ('Breathe', 'Calm breathing', '/api/media-categories'),
+    ('Breathe', 'Pranayama', '/api/media-categories'),
+    ('Breathe', 'Meditate', '/api/media-categories'),
+    ('Move', 'Yoga', '/api/media-categories'),
+    ('Move', 'Riyaz', '/api/media-categories/riyaz/media'),
+    ('Listen', 'Sound of India track', '/api/media-categories'),
+    ('Listen', 'Nature sound', '/api/media-categories'),
+    ('Listen', 'Music', '/api/media-categories'),
+    ('Listen', 'Noise generator', '/api/media-categories'),
+    ('Listen', 'Poetry', '/api/media-categories'),
+    ('Listen', 'Story', '/api/media-categories')
+ON DUPLICATE KEY UPDATE category = VALUES(category), target_url = VALUES(target_url);
 
 CREATE TABLE IF NOT EXISTS text_content (
     id BIGINT UNSIGNED AUTO_INCREMENT PRIMARY KEY,

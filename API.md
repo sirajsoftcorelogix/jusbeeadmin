@@ -46,6 +46,7 @@ Notification preference endpoints are `POST /api/Set_user_notification` and `GET
 | `POST` | `/api/app_user/avatar` | App-user bearer token | Upload or replace the authenticated user's avatar |
 | `GET` | `/api/app_user/stats` | App-user bearer token | Get the authenticated user's profile statistics |
 | `POST` | `/api/mood-log` | App-user bearer token | Save or replace the user's mood for a date |
+| `GET` | `/api/mood-log/{id}/suggested-activities` | App-user bearer token | Get recommendations saved against a mood check-in |
 | `GET` | `/api/latest-mood` | App-user bearer token | Get the authenticated user's latest mood entry |
 | `GET` | `/api/mood-analytics` | App-user bearer token | Get weekly mood distribution and monthly trends |
 | `GET` | `/api/mood-suggestions?mood={id}` | App-user bearer token | Get grouped activity suggestions for a mood |
@@ -347,13 +348,13 @@ Requires a bearer token. The journal streak counts consecutive days with at leas
 
 ## Mood tracking and analytics
 
-Run [`database/mood_logs.sql`](./database/mood_logs.sql) before using the mood endpoints. All three endpoints require an app-user bearer token.
+Run [`database/mood_logs.sql`](./database/mood_logs.sql) before using the mood endpoints. Existing installations must also run [`database/migrate_add_activity_target_url.sql`](./database/migrate_add_activity_target_url.sql) and [`database/migrate_suggested_activities.sql`](./database/migrate_suggested_activities.sql). All mood endpoints require an app-user bearer token.
 
 ### Save daily mood
 
 `POST /api/mood-log`
 
-Send a mood ID, a score from 1 to 5, and optional note/tags. `logged_on` is optional and defaults to the current server date. Only one entry is stored per user per date; saving the same date again replaces its mood, score, note, and tags.
+Send a mood ID, a score from 1 to 5, and optional note/tags. `logged_on` is optional and defaults to the current server date. `stage` may be `beginner`, `intermediate`, or `advanced`; alternatively, send `bee_level` from 1 to 7 and the server maps it to a stage. Only one entry is stored per user per date; reopening the same date retains its original stage and recommendations while updating the mood, score, note, and tags.
 
 Supported `mood_id` values:
 
@@ -371,11 +372,38 @@ Supported `mood_id` values:
   "score": 4,
   "note": "Felt more settled after a walk.",
   "tags": ["walk", "rested"],
-  "logged_on": "2026-11-30"
+  "logged_on": "2026-11-30",
+  "stage": "beginner"
 }
 ```
 
-The endpoint returns the saved entry in `mood_log`, including decoded `tags` and the mood label.
+The endpoint returns the saved entry in `mood_log`, including decoded `tags`, the mood label, stage, and the three saved recommendations. New valid check-ins increment an independent occurrence counter for the user, mood, and stage. The selection is deterministic and follows the configured active set order.
+
+### Get saved recommendations
+
+`GET /api/mood-log/{id}/suggested-activities`
+
+Returns the recommendations saved when that mood check-in was created. Reopening the same check-in does not create a new selection.
+
+```json
+{
+  "success": true,
+  "mood_log_id": 42,
+  "mood_id": "calm",
+  "stage": "beginner",
+  "suggested_activities": {
+    "set_id": "C01",
+    "sequence": 0,
+    "mood_id": "calm",
+    "stage": "beginner",
+    "activities": [
+      {"id": 7, "category": "Breathe", "activity": "Calm breathing", "target_url": "/api/media-categories"},
+      {"id": 1, "category": "Write", "activity": "Daily journal", "target_url": "/api/journal-log?type=journal"},
+      {"id": 16, "category": "Listen", "activity": "Story", "target_url": "/api/media-categories"}
+    ]
+  }
+}
+```
 
 ### Latest mood
 

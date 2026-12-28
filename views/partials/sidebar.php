@@ -15,6 +15,7 @@ $navItems = [
     'library' => ['/library', '📚', 'Media Library'],
     'media-categories' => ['/media-categories', '🗂️', 'Media Categories'],
     'moods-map' => ['/moods-map', '🙂', 'Moods tracker activities'],
+    'suggested-activities' => ['/suggested-activities', '✨', 'Suggested activity sets'],
     'app-users' => ['/app-users', '📱', 'App Users'],
     'counsellors' => ['/counsellors', '🩺', 'Counsellors'],
     'riyaz' => ['/riyaz', '🔄', 'Riyaz'],

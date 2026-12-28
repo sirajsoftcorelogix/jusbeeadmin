@@ -9,11 +9,16 @@ use App\Core\Request;
 use App\Core\Response;
 use App\Models\MoodActivitySuggestion;
 use App\Models\MoodLog;
+use App\Services\SuggestedActivitySelector;
 use DateTimeImmutable;
 
 class MoodController extends Controller
 {
-    public function store(Request $request, MoodLog $moods): Response
+    public function store(
+        Request $request,
+        MoodLog $moods,
+        SuggestedActivitySelector $selector
+    ): Response
     {
         $moodId = $request->input('mood_id');
         $scoreInput = $request->input('score');
@@ -23,6 +28,7 @@ class MoodController extends Controller
         $note = $request->input('note');
         $tags = $request->input('tags', []);
         $loggedOn = $request->input('logged_on', date('Y-m-d'));
+        $stage = $this->stage($request);
         $errors = [];
 
         if (!is_string($moodId) || !isset(MoodLog::MOODS[$moodId])) {
@@ -56,13 +62,27 @@ class MoodController extends Controller
             return $this->fail('Validation failed.', 422, $errors);
         }
 
+        $userId = (int) $request->attribute('api_user')['id'];
+        $existing = $moods->findForUserAndDate($userId, $loggedOn);
+        $suggestedActivities = [];
+        if ($existing !== null) {
+            $stage = is_string($existing['stage']) && $existing['stage'] !== ''
+                ? $existing['stage']
+                : 'beginner';
+            $suggestedActivities = $existing['suggested_activities'];
+        } else {
+            $suggestedActivities = $selector->select($userId, $moodId, $stage);
+        }
+
         $entry = $moods->saveForUser(
-            (int) $request->attribute('api_user')['id'],
+            $userId,
             $moodId,
             $score ? $score : 5,
             is_string($note) ? trim($note) : null,
             array_values($tags),
-            $loggedOn
+            $loggedOn,
+            $stage,
+            $suggestedActivities
         );
 
         return $this->json([
@@ -85,6 +105,30 @@ class MoodController extends Controller
         return $this->json([
             'success' => true,
             'latest_mood' => $moods->latestForUser((int) $request->attribute('api_user')['id']),
+        ]);
+    }
+
+    public function suggestedActivities(
+        string $id,
+        Request $request,
+        MoodLog $moods
+    ): Response {
+        $moodLogId = filter_var($id, FILTER_VALIDATE_INT);
+        if ($moodLogId === false || $moodLogId < 1) {
+            return $this->fail('A valid mood log ID is required.', 422);
+        }
+
+        $entry = $moods->findForUserById((int) $request->attribute('api_user')['id'], $moodLogId);
+        if ($entry === null) {
+            return $this->fail('Mood log not found.', 404);
+        }
+
+        return $this->json([
+            'success' => true,
+            'mood_log_id' => $moodLogId,
+            'mood_id' => $entry['mood_id'],
+            'stage' => $entry['stage'],
+            'suggested_activities' => $entry['suggested_activities'],
         ]);
     }
 
@@ -116,6 +160,39 @@ class MoodController extends Controller
         $date = DateTimeImmutable::createFromFormat('!Y-m-d', $value);
 
         return $date !== false && $date->format('Y-m-d') === $value;
+    }
+
+    private function stage(Request $request): string
+    {
+        $stage = $request->input('stage', $request->input('complexity_stage'));
+        if (is_string($stage) && isset(MoodLog::STAGES[$stage])) {
+            return $stage;
+        }
+
+        $beeLevel = $request->input('bee_level');
+        $level = is_int($beeLevel)
+            ? $beeLevel
+            : (is_string($beeLevel) && ctype_digit($beeLevel) ? (int) $beeLevel : null);
+        if ($level !== null) {
+            $stageLevels = config('app.suggested_activity_stage_levels', []);
+            if (is_array($stageLevels)) {
+                foreach ($stageLevels as $stageId => $range) {
+                    if (
+                        is_string($stageId)
+                        && is_array($range)
+                        && count($range) >= 2
+                        && is_numeric($range[0])
+                        && is_numeric($range[1])
+                        && $level >= (int) $range[0]
+                        && $level <= (int) $range[1]
+                    ) {
+                        return $stageId;
+                    }
+                }
+            }
+        }
+
+        return 'beginner';
     }
 
     private function fail(string $message, int $status, array $errors = []): Response
