@@ -11,6 +11,10 @@ class ComposerStaticInita18865fff6464b6933cb348194d0c34f
     );
 
     public static $prefixLengthsPsr4 = array (
+        'P' =>
+        array (
+            'PHPMailer\\PHPMailer\\' => 20,
+        ),
         'A' =>
         array (
             'App\\' => 4,
@@ -18,6 +22,10 @@ class ComposerStaticInita18865fff6464b6933cb348194d0c34f
     );
 
     public static $prefixDirsPsr4 = array (
+        'PHPMailer\\PHPMailer\\' =>
+        array (
+            0 => __DIR__ . '/..' . '/phpmailer/phpmailer/src',
+        ),
         'App\\' =>
         array (
             0 => __DIR__ . '/../..' . '/app',
@@ -25,25 +33,6 @@ class ComposerStaticInita18865fff6464b6933cb348194d0c34f
     );
 
     public static $classMap = array (
-        'App\\Core\\Application' => __DIR__ . '/../..' . '/app/Core/Application.php',
-        'App\\Core\\Container' => __DIR__ . '/../..' . '/app/Core/Container.php',
-        'App\\Core\\Controller' => __DIR__ . '/../..' . '/app/Core/Controller.php',
-        'App\\Core\\Csrf' => __DIR__ . '/../..' . '/app/Core/Csrf.php',
-        'App\\Core\\Database' => __DIR__ . '/../..' . '/app/Core/Database.php',
-        'App\\Core\\Env' => __DIR__ . '/../..' . '/app/Core/Env.php',
-        'App\\Core\\Exceptions\\HttpException' => __DIR__ . '/../..' . '/app/Core/Exceptions/HttpException.php',
-        'App\\Core\\MiddlewareInterface' => __DIR__ . '/../..' . '/app/Core/MiddlewareInterface.php',
-        'App\\Core\\Model' => __DIR__ . '/../..' . '/app/Core/Model.php',
-        'App\\Core\\Request' => __DIR__ . '/../..' . '/app/Core/Request.php',
-        'App\\Core\\Response' => __DIR__ . '/../..' . '/app/Core/Response.php',
-        'App\\Core\\Route' => __DIR__ . '/../..' . '/app/Core/Route.php',
-        'App\\Core\\Router' => __DIR__ . '/../..' . '/app/Core/Router.php',
-        'App\\Core\\Session' => __DIR__ . '/../..' . '/app/Core/Session.php',
-        'App\\Core\\Validator' => __DIR__ . '/../..' . '/app/Core/Validator.php',
-        'App\\Core\\View' => __DIR__ . '/../..' . '/app/Core/View.php',
-        'App\\Http\\Controllers\\HomeController' => __DIR__ . '/../..' . '/app/Http/Controllers/HomeController.php',
-        'App\\Http\\Middleware\\CsrfMiddleware' => __DIR__ . '/../..' . '/app/Http/Middleware/CsrfMiddleware.php',
-        'App\\Models\\User' => __DIR__ . '/../..' . '/app/Models/User.php',
         'Composer\\InstalledVersions' => __DIR__ . '/..' . '/composer/InstalledVersions.php',
     );
 

@@ -29,6 +29,15 @@ return [
     ),
     'firebase_project_id' => env('FIREBASE_PROJECT_ID', ''),
     'firebase_web_api_key' => env('FIREBASE_WEB_API_KEY', ''),
+    'mail' => [
+        'host' => env('MAIL_HOST', ''),
+        'port' => (int) env('MAIL_PORT', 587),
+        'username' => env('MAIL_USERNAME', ''),
+        'password' => env('MAIL_PASSWORD', ''),
+        'encryption' => strtolower((string) env('MAIL_ENCRYPTION', 'tls')),
+        'from_address' => env('MAIL_FROM_ADDRESS', ''),
+        'from_name' => env('MAIL_FROM_NAME', env('APP_NAME', 'Jusbee App')),
+    ],
     'suggested_activity_stage_levels' => [
         'beginner' => [1, 2],
         'intermediate' => [3, 4],

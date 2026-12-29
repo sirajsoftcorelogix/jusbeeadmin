@@ -16,6 +16,8 @@ use App\Services\AppleAuthorizationCodeExchange;
 use App\Services\AppleAuthorizationCodeExchangeException;
 use App\Services\FirebasePhoneAuth;
 use App\Services\IdentityProviderUnavailable;
+use App\Services\MailDeliveryException;
+use App\Services\OtpEmailSender;
 use App\Services\SocialIdentityVerifier;
 
 class AppUserController extends Controller
@@ -40,7 +42,7 @@ class AppUserController extends Controller
         $otp = $this->otpValue($request->input('otp'));
         $firebaseToken = $this->string($request->input('firebase_id_token'));
         $otpRequired = $input['email'] === null && $input['phone'] !== null && $firebaseToken === '';
-        $otpIdentifierType = $input['phone'] !== null ? 'phone' : 'email';
+        $otpIdentifierType = $input['phone'] !== null && $input['email'] === null ? 'phone' : 'email';
         $otpIdentifier = $otpIdentifierType === 'phone' ? $input['phone'] : $input['email'];
         if ($firebaseToken !== '' && ($input['phone'] === null || $otp !== null)) {
             $errors['firebase_id_token'] = 'A Firebase ID token requires a phone number and cannot be combined with otp.';
@@ -51,8 +53,12 @@ class AppUserController extends Controller
             $errors['otp'] = 'A valid four-digit OTP is required to register with a phone number.';
         } elseif ($request->input('otp') !== null && $otp === null) {
             $errors['otp'] = 'OTP must be a four-digit numeric code.';
-        } elseif ($request->input('otp') !== null && !$this->otpDeliveryEnabled()) {
-            $errors['otp'] = 'OTP verification is unavailable because email/SMS delivery is not configured.';
+        } elseif (
+            $request->input('otp') !== null
+            && $otpIdentifierType === 'phone'
+            && !$this->otpDeliveryEnabled()
+        ) {
+            $errors['firebase_id_token'] = 'Phone OTP registration requires Firebase Phone Auth in this environment.';
         }
         if ($errors !== []) {
             return $this->fail('Validation failed.', 422, $errors);
@@ -93,14 +99,6 @@ class AppUserController extends Controller
             'expires_at' => $issued['expires_at'],
             'user' => $this->present($users->find($id)),
         ];
-        if ($this->otpDeliveryEnabled() && $firebaseToken === '') {
-            $response['otp'] = (int) $otps->issue(
-                $input['phone'] !== null ? 'phone' : 'email',
-                (string) ($input['phone'] ?? $input['email'])
-            );
-            $response['otp_delivery'] = 'development_generated';
-            $response['otp_expires_in'] = AppUserOtp::TTL_MINUTES * 60 .' seconds';
-        }
 
         return $this->json($response, 201);
     }
@@ -163,9 +161,6 @@ class AppUserController extends Controller
             }
             if ($request->input('otp') !== null) {
                 $otp = $this->otpValue($request->input('otp'));
-                if (!$this->otpDeliveryEnabled()) {
-                    return $this->fail('OTP login is unavailable because email delivery is not configured.', 503);
-                }
                 if ($otp === null || !$otps->consume('email', $email, $otp)) {
                     return $this->fail('Invalid, expired, or already used OTP.', 401);
                 }
@@ -236,7 +231,7 @@ class AppUserController extends Controller
         ]);
     }
 
-    public function sendOtp(Request $request, AppUserOtp $otps): Response
+    public function sendOtp(Request $request, AppUserOtp $otps, OtpEmailSender $mailer): Response
     {
         $email = strtolower($this->string($request->input('email')));
         $phone = $this->normalizePhone($this->string($request->input('phone')));
@@ -259,22 +254,47 @@ class AppUserController extends Controller
             }
             $identifierType = 'phone';
         }
+        $identifier = $identifierType === 'email' ? $email : $phone;
+        if ($identifierType === 'email') {
+            $otp = $otps->issue($identifierType, $identifier);
+            try {
+                $mailer->send($identifier, $otp);
+            } catch (MailDeliveryException $exception) {
+                $otps->discard($identifierType, $identifier);
+                error_log($exception->getMessage());
+
+                return $this->fail('Unable to send the verification email. Check SMTP configuration and try again.', 503);
+            }
+
+            $response = [
+                'success' => true,
+                'message' => 'Verification code sent to your email address.',
+                'delivery' => 'email',
+                'identifier_type' => 'email',
+                'expires_in' => AppUserOtp::TTL_MINUTES * 60 . ' seconds',
+            ];
+            if ($this->otpDeliveryEnabled()) {
+                $response['otp'] = (int) $otp;
+                $response['delivery'] = 'email_and_development_response';
+            }
+
+            return $this->json($response);
+        }
+
         if (!$this->otpDeliveryEnabled()) {
             return $this->fail(
-                $identifierType === 'phone'
-                    ? 'Send phone OTP with the Firebase Phone Auth SDK; submit its ID token to /api/verify-otp.'
-                    : 'Email OTP delivery is not configured.',
+                'Send phone OTP with the Firebase Phone Auth SDK; submit its ID token to /api/verify-otp.',
                 503
             );
         }
-        $identifier = $identifierType === 'email' ? $email : $phone;
-        $otp = $otps->issue($identifierType, $identifier);
+
+        $otp = $otps->issue('phone', $identifier);
 
         return $this->json([
             'success' => true,
-            'message' => 'Generated OTP is available for testing; no email or SMS was sent.',
+            'message' => 'Generated OTP is available for testing; no SMS was sent.',
             'delivery' => 'development_generated',
-            'identifier_type' => $identifierType,
+            'identifier_type' => 'phone',
             'expires_in' => AppUserOtp::TTL_MINUTES * 60 . ' seconds',
             'otp' => (int) $otp,
         ]);
@@ -326,8 +346,8 @@ class AppUserController extends Controller
                 return $this->fail('Firebase ID token is invalid or does not match the phone number.', 401);
             }
         } else {
-            if (!$this->otpDeliveryEnabled()) {
-                return $this->fail('OTP verification is not configured.', 503);
+            if ($identifierType === 'phone' && !$this->otpDeliveryEnabled()) {
+                return $this->fail('Use Firebase Phone Auth for phone OTP verification in this environment.', 503);
             }
             $otp = $this->otpValue($request->input('otp'));
             if ($otp === null) {

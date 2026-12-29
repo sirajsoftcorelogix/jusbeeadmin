@@ -39,6 +39,17 @@ class AppUserOtp extends Model
         return $otp;
     }
 
+    public function discard(string $identifierType, string $identifier): void
+    {
+        $this->db->connection()->prepare(
+            "DELETE FROM {$this->table}
+             WHERE identifier_type = :identifier_type AND identifier_value = :identifier_value"
+        )->execute([
+            'identifier_type' => $identifierType,
+            'identifier_value' => $identifier,
+        ]);
+    }
+
     /** Checks an OTP without consuming it, for an unregistered identifier's registration handoff. */
     public function matches(string $identifierType, string $identifier, string $otp): bool
     {

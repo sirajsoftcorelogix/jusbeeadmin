@@ -90,6 +90,8 @@ App users live in `ju_app_users` (first/last name, email, optional unique Apple 
 
 Production phone OTP uses Firebase Phone Auth in the mobile app: enable Phone sign-in in Firebase Authentication, register the Android/iOS apps and their signing/APNs configuration, then set `FIREBASE_PROJECT_ID` and `FIREBASE_WEB_API_KEY` in the server `.env`. The app sends the SMS through the Firebase SDK and posts the resulting Firebase ID token with the phone number to `/api/verify-otp` (or `/api/login`); phone-only registration sends that token to `/api/register`. The backend validates the ID token with Firebase before issuing a Jusbee API token. See the Firebase Phone Auth setup and request examples in [API.md](./API.md). In local/development/testing, `/api/send-otp` retains the test OTP `1234` and does not send SMS.
 
+Email OTPs are sent through PHPMailer/SMTP in every environment. Configure `MAIL_HOST`, `MAIL_PORT` (usually `587`), `MAIL_USERNAME`, `MAIL_PASSWORD`, `MAIL_ENCRYPTION=tls`, and `MAIL_FROM_ADDRESS` in `.env`; `MAIL_FROM_NAME` defaults to the app name. Configure these values with the SMTP credentials from your mail provider, then use `POST /api/send-otp` with an email address. Email OTPs are random in production and fixed to `1234` in local/development/testing.
+
 Public:
 - `POST /api/register` - `first_name`, `last_name`, `email`, `phone`, `password` (min 8), optional profile fields (`profile_thumbnail`, `device_id`, `current_stage`, `birth_date`, `reduce_stress`, `sleep_better`, `build_heithy_habits`, `journal_throughts`, `find_professional_support`) and `device_name` -> `201` with `token`, `token_type`, `expires_at`, `user`
 - `POST /api/login` - `login` (email or phone, or `email`), `password`, optional `device_name` -> same response

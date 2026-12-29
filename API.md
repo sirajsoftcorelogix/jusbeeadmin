@@ -38,8 +38,8 @@ Notification preference endpoints are `POST /api/Set_user_notification` and `GET
 | `POST` | `/api/register` | Public | Register and issue an access token |
 | `POST` | `/api/login` | Public | Log in and issue an access token |
 | `POST` | `/api/check-user` | Public | Check whether an email or phone is registered |
-| `POST` | `/api/send-otp` | Public | Generate a development-only email or phone OTP |
-| `POST` | `/api/verify-otp` | Public | Verify a development OTP or Firebase Phone Auth ID token |
+| `POST` | `/api/send-otp` | Public | Send an email OTP or provide a development phone OTP |
+| `POST` | `/api/verify-otp` | Public | Verify an email OTP or Firebase Phone Auth ID token |
 | `POST` | `/api/social-login` | Public | Verify a Google or Apple ID token and log in |
 | `POST` | `/api/auth/apple/callback` | Public | Forward Apple's callback form fields to the app |
 | `DELETE` | `/api/profile` | App-user bearer token | Permanently delete the authenticated user's account |
@@ -96,20 +96,21 @@ Provide exactly one email or phone. The response indicates whether that identifi
 
 `POST /api/send-otp`
 
-Accepts exactly one of `email` or `phone`. This endpoint is for local/development/testing only: it stores a hashed four-digit code, expires it after 10 minutes, and permits up to five attempts. It does not send an email or SMS. Production phone SMS is sent by Firebase Phone Auth on the mobile client, not by this endpoint.
+Provide exactly one of `email` or `phone`. For an email address, the API generates a four-digit OTP, stores only its hash, and sends the code by SMTP in every environment. The code expires after 10 minutes and is limited to five verification attempts. In local/development/testing, the code is `1234` and is also returned in the response for compatibility with the current test flow; production responses never contain the code.
 
 ```json
 {
   "success": true,
-  "message": "Generated OTP is available for testing; no email or SMS was sent.",
-  "delivery": "development_generated",
+  "message": "Verification code sent to your email address.",
+  "delivery": "email",
   "identifier_type": "email",
-  "expires_in": 600,
-  "otp": 5837
+  "expires_in": "600 seconds"
 }
 ```
 
-In local, development, or testing environments, the default test code is `1234`; the actual code is returned in the response. In production this endpoint responds with `503` for phone numbers with a Firebase SDK usage hint, and for email until email delivery is configured. Apply [`database/ju_app_user_otps.sql`](./database/ju_app_user_otps.sql) before using development OTP endpoints.
+Configure SMTP through `MAIL_HOST`, `MAIL_PORT`, `MAIL_USERNAME`, `MAIL_PASSWORD`, `MAIL_ENCRYPTION`, and `MAIL_FROM_ADDRESS` in `.env`. If mail delivery fails, the API returns `503` and removes the unsent challenge. Apply [`database/ju_app_user_otps.sql`](./database/ju_app_user_otps.sql) before using the OTP endpoints.
+
+For phone numbers, local/development/testing still returns the development code `1234` and does not send an SMS. In production, initiate phone verification with the Firebase Phone Auth SDK; the app submits its Firebase ID token to `/api/verify-otp`.
 
 `POST /api/verify-otp`
 
@@ -117,7 +118,13 @@ In local, development, or testing environments, the default test code is `1234`;
 { "email": "ari@example.com", "otp": 5837 }
 ```
 
-For development OTP, send exactly one of `email` or `phone` and the four-digit code returned by `/api/send-otp`. For Firebase phone auth, send `phone` and `firebase_id_token` instead:
+For an email OTP, send the same email address and the four-digit code sent to that inbox:
+
+```json
+{ "email": "ari@example.com", "otp": "1234" }
+```
+
+In production, the email OTP is random; the example code is only for local testing. For Firebase phone auth, send `phone` and `firebase_id_token` instead:
 
 ```json
 {
@@ -126,7 +133,7 @@ For development OTP, send exactly one of `email` or `phone` and the four-digit c
 }
 ```
 
-The server validates the ID token with Firebase and checks that its phone number matches. For an existing active account, successful verification returns a bearer token and user profile. For an unregistered identifier it returns `verified: true`, `account_exists: false`, and no token; continue registration by sending the same `phone` and `firebase_id_token` to `/api/register`. Development OTP codes expire after 10 minutes and may be used for up to five verification attempts.
+The server validates the ID token with Firebase and checks that its phone number matches. For an existing active account, successful verification returns a bearer token and user profile. For an unregistered identifier it returns `verified: true`, `account_exists: false`, and no token; continue registration by sending the same `phone` and `firebase_id_token` to `/api/register`. Email OTPs expire after 10 minutes and may be used for up to five verification attempts. The email OTP can also be used for email OTP login and supplied during registration.
 
 ## Social login
 
@@ -250,7 +257,7 @@ For development phone-only registration, send `phone` and the four-digit code re
 
 Success response (`201 Created`):
 
-When running in a non-production environment, the response also includes a generated four-digit numeric `otp`, `"otp_delivery": "development_generated"`, and `otp_expires_in: 600` for testing. These fields are omitted in production. No OTP is actually emailed or texted.
+Registration does not generate another OTP after the account is created. Request email verification codes through `/api/send-otp` before registration when needed.
 
 ```json
 {

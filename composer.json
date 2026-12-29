@@ -3,7 +3,8 @@
   "description": "Basic intelligent MVC framework starter",
   "type": "project",
   "require": {
-    "php": "^8.2"
+    "php": "^8.2",
+    "phpmailer/phpmailer": "^7.5"
   },
   "autoload": {
     "psr-4": {
