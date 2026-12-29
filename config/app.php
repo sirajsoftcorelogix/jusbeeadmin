@@ -27,6 +27,8 @@ return [
         'APPLE_REDIRECT_URI',
         rtrim((string) env('APP_URL', 'http://localhost'), '/') . '/api/auth/apple/callback'
     ),
+    'firebase_project_id' => env('FIREBASE_PROJECT_ID', ''),
+    'firebase_web_api_key' => env('FIREBASE_WEB_API_KEY', ''),
     'suggested_activity_stage_levels' => [
         'beginner' => [1, 2],
         'intermediate' => [3, 4],

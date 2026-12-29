@@ -38,8 +38,8 @@ Notification preference endpoints are `POST /api/Set_user_notification` and `GET
 | `POST` | `/api/register` | Public | Register and issue an access token |
 | `POST` | `/api/login` | Public | Log in and issue an access token |
 | `POST` | `/api/check-user` | Public | Check whether an email or phone is registered |
-| `POST` | `/api/send-otp` | Public | Generate a four-digit email or phone OTP |
-| `POST` | `/api/verify-otp` | Public | Verify an email or phone OTP and log in an existing account |
+| `POST` | `/api/send-otp` | Public | Generate a development-only email or phone OTP |
+| `POST` | `/api/verify-otp` | Public | Verify a development OTP or Firebase Phone Auth ID token |
 | `POST` | `/api/social-login` | Public | Verify a Google or Apple ID token and log in |
 | `POST` | `/api/auth/apple/callback` | Public | Forward Apple's callback form fields to the app |
 | `DELETE` | `/api/profile` | App-user bearer token | Permanently delete the authenticated user's account |
@@ -96,7 +96,7 @@ Provide exactly one email or phone. The response indicates whether that identifi
 
 `POST /api/send-otp`
 
-Accepts exactly one of `email` or `phone` and validates its format. OTPs are cryptographically generated four-digit numeric codes, stored as hashes, expire after 10 minutes, and are limited to five attempts. Email and SMS delivery are not configured; in non-production environments the code is returned for testing:
+Accepts exactly one of `email` or `phone`. This endpoint is for local/development/testing only: it stores a hashed four-digit code, expires it after 10 minutes, and permits up to five attempts. It does not send an email or SMS. Production phone SMS is sent by Firebase Phone Auth on the mobile client, not by this endpoint.
 
 ```json
 {
@@ -109,7 +109,7 @@ Accepts exactly one of `email` or `phone` and validates its format. OTPs are cry
 }
 ```
 
-The code shown is an example. In local, development, or testing environments, OTP generation uses the default testing code `1234`; the actual code is returned in the response. In production, the endpoint responds with `503` until an email/SMS delivery provider is configured. Apply [`database/ju_app_user_otps.sql`](./database/ju_app_user_otps.sql) before using OTP endpoints.
+In local, development, or testing environments, the default test code is `1234`; the actual code is returned in the response. In production this endpoint responds with `503` for phone numbers with a Firebase SDK usage hint, and for email until email delivery is configured. Apply [`database/ju_app_user_otps.sql`](./database/ju_app_user_otps.sql) before using development OTP endpoints.
 
 `POST /api/verify-otp`
 
@@ -117,7 +117,16 @@ The code shown is an example. In local, development, or testing environments, OT
 { "email": "ari@example.com", "otp": 5837 }
 ```
 
-Send exactly one of `email` or `phone` and the four-digit numeric code returned by `/api/send-otp`. Codes expire after 10 minutes and may be used for up to five verification attempts. For an existing active account, successful verification returns a bearer token and user profile. For an unregistered identifier it returns `verified: true`, `account_exists: false`, and no token so the client can continue registration with the same code.
+For development OTP, send exactly one of `email` or `phone` and the four-digit code returned by `/api/send-otp`. For Firebase phone auth, send `phone` and `firebase_id_token` instead:
+
+```json
+{
+  "phone": "+15559876543",
+  "firebase_id_token": "<firebase-id-token>"
+}
+```
+
+The server validates the ID token with Firebase and checks that its phone number matches. For an existing active account, successful verification returns a bearer token and user profile. For an unregistered identifier it returns `verified: true`, `account_exists: false`, and no token; continue registration by sending the same `phone` and `firebase_id_token` to `/api/register`. Development OTP codes expire after 10 minutes and may be used for up to five verification attempts.
 
 ## Social login
 
@@ -187,7 +196,7 @@ The query string is URL-encoded. Fields that are absent from Apple's callback ar
 
 `POST /api/register`
 
-Provide at least one of `email` or `phone`. All other registration fields are optional. Phone-only registration requires the valid four-digit OTP returned by `/api/send-otp`.
+Provide at least one of `email` or `phone`. All other registration fields are optional. Phone-only registration requires a Firebase Phone Auth ID token in production; development can use the four-digit OTP returned by `/api/send-otp`.
 
 | Field | Type | Constraints |
 |---|---|---|
@@ -196,7 +205,8 @@ Provide at least one of `email` or `phone`. All other registration fields are op
 | `email` | string or `null` | Optional; valid email up to 190 characters; must be unique |
 | `phone` | string or `null` | Optional; 7–15 digits, optionally prefixed with `+`; must be unique |
 | `password` | string | Optional; if provided, 8–72 characters |
-| `otp` | integer or four-digit numeric string | Required for phone-only registration; must match an unexpired code for that phone |
+| `otp` | integer or four-digit numeric string | Development/testing OTP only; use `firebase_id_token` in production |
+| `firebase_id_token` | string | Firebase Phone Auth ID token; required for phone-only registration in production and must belong to `phone` |
 
 Optional profile fields:
 
@@ -229,12 +239,12 @@ Example request:
 }
 ```
 
-For phone-only registration, send `phone` and the four-digit code returned by `/api/send-otp`; names and password may be omitted:
+For development phone-only registration, send `phone` and the four-digit code returned by `/api/send-otp`. For Firebase, send `phone` and the ID token returned after the user completes Phone Auth:
 
 ```json
 {
   "phone": "+15559876543",
-  "otp": 5837
+  "firebase_id_token": "<firebase-id-token>"
 }
 ```
 
@@ -287,16 +297,46 @@ Email/password login accepts `email` (or `login`) and `password`:
 }
 ```
 
-Phone/OTP login accepts `phone` (or a phone number in `login`) and the unexpired four-digit numeric code returned by `/api/send-otp`:
+Phone login can use either a development OTP or the Firebase ID token obtained after Firebase Phone Auth:
 
 ```json
 {
   "phone": "+15559876543",
-  "otp": 5837
+  "firebase_id_token": "<firebase-id-token>"
 }
 ```
 
 Email OTP login also accepts `email` and the code returned by `/api/send-otp` in place of a password.
+
+## Firebase Phone Auth setup
+
+Firebase sends the SMS from the mobile app's Firebase Authentication SDK. The backend does not generate or send production phone codes; it verifies the Firebase ID token before issuing the Jusbee API token.
+
+1. In the Firebase console, create/select the Firebase project for this app and enable **Authentication → Sign-in method → Phone**. Configure billing/allowed regions and Firebase's SMS limits for the project.
+2. Register each mobile app in **Project settings → Your apps**. Use the same Firebase project in the Android/iOS build. Android needs the app's package name and signing SHA-1/SHA-256 fingerprints; iOS needs its bundle ID and the required APNs setup for silent verification.
+3. Configure the backend environment (never commit these values):
+
+   ```dotenv
+   FIREBASE_PROJECT_ID=your-firebase-project-id
+   FIREBASE_WEB_API_KEY=your-firebase-web-api-key
+   APP_ENV=production
+   ```
+
+   Find the project ID and Web API key in Firebase **Project settings → General**. Keep the API key restricted to the Firebase Authentication API where the hosting setup permits it. Restart PHP/Apache after changing `.env`.
+4. Add and initialize the Firebase Authentication SDK in the mobile app. The app calls Firebase Phone Auth with the phone number in E.164 format (`+<country code><number>`), displays the SMS code, and completes Firebase credential verification.
+5. After Firebase confirms the code, obtain the signed-in Firebase user's ID token (force-refresh it if needed) and send it to the backend:
+
+   ```json
+   {
+     "phone": "+15559876543",
+     "firebase_id_token": "<firebase-id-token>"
+   }
+   ```
+
+   Send this body to `POST /api/verify-otp`. The server validates the token with Firebase Authentication and confirms its verified phone matches `phone`. Existing active users receive the normal Jusbee bearer token and `user`. For a new phone number, the response is `verified: true`, `account_exists: false`; keep the Firebase ID token on the client and submit it with `phone` to `POST /api/register` to create the account. Registration then returns the Jusbee bearer token and saved user.
+6. For an existing account, the client can also send the same pair directly to `POST /api/login`. Email/password login is unchanged.
+
+`POST /api/send-otp` continues to provide the fixed `1234` test code in local/development/testing. It does not send an SMS. In production, phone SMS must be initiated by Firebase's mobile SDK; do not send the Firebase ID token or SMS code to `/api/send-otp`.
 
 `device_name` is optional.
 
