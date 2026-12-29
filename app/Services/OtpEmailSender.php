@@ -11,6 +11,12 @@ class OtpEmailSender
 {
     public function send(string $recipient, string $otp): void
     {
+        if (!class_exists(PHPMailer::class)) {
+            throw new MailDeliveryException(
+                'PHPMailer is not installed. Run composer install --no-dev from the application root.'
+            );
+        }
+
         $configuration = config('app.mail', []);
         $host = trim((string) ($configuration['host'] ?? ''));
         $port = (int) ($configuration['port'] ?? 0);
