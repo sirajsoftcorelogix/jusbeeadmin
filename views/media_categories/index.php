@@ -72,8 +72,8 @@ $parentId = (string) ($formValues['parent_id'] ?? '');
                             <input id="sort_order" name="sort_order" type="number" min="0" max="4294967295" step="1" value="<?= $e($formValues['sort_order'] ?? '0') ?>" required>
 
                             <label for="thumbnail">Thumbnail</label>
-                            <input id="thumbnail" name="thumbnail" type="file" accept=".webp,.jpg,.jpeg,image/webp,image/jpeg">
-                            <p class="field-hint">WebP or JPEG; max 100 MB.</p>
+                            <input id="thumbnail" name="thumbnail" type="file" accept=".webp,.jpg,.jpeg,.png,image/webp,image/jpeg,image/png">
+                            <p class="field-hint">WebP, JPEG, or PNG; max 100 MB.</p>
                             <?php if ($editing && !empty($editingCategory['thumbnail'])): ?>
                                 <p class="field-hint">
                                     Current: <a href="<?= $e($baseUrl . '/' . $editingCategory['thumbnail']) ?>" target="_blank" rel="noopener noreferrer"><?= $e(basename((string) $editingCategory['thumbnail'])) ?></a>
