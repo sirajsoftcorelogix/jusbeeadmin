@@ -52,6 +52,7 @@
                                 field.value = "";
                             }
                         });
+                        form.removeAttribute("data-slug-manual");
                         form.action = openButton.dataset.formAction;
                         form.querySelectorAll("[data-modal-edit-only], [data-modal-error]").forEach((element) => {
                             element.hidden = true;
@@ -84,6 +85,34 @@
         if (backdropModal && event.target === backdropModal) {
             closeModal(backdropModal);
         }
+    });
+
+    document.querySelectorAll("form[data-slug-autofill]").forEach((form) => {
+        const title = form.elements.namedItem("title");
+        const slug = form.elements.namedItem("slug");
+        if (!title || !slug) {
+            return;
+        }
+
+        title.addEventListener("input", () => {
+            if (form.hasAttribute("data-slug-manual")) {
+                return;
+            }
+
+            slug.value = title.value
+                .normalize("NFKD")
+                .replace(/[\u0300-\u036f]/g, "")
+                .toLowerCase()
+                .replace(/&/g, " and ")
+                .replace(/[^a-z0-9]+/g, "-")
+                .replace(/^-+|-+$/g, "")
+                .slice(0, 160)
+                .replace(/-+$/g, "");
+        });
+
+        slug.addEventListener("input", () => {
+            form.setAttribute("data-slug-manual", "");
+        });
     });
 
     const toggle = document.getElementById("sidebarToggle");

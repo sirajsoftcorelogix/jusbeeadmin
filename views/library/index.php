@@ -209,7 +209,7 @@ $renderCategoryChildren = static function (array $category, int $depth = 0) use 
                     <?php if ($error !== null): ?>
                         <p class="form-error" role="alert" data-modal-error><?= $e($error) ?></p>
                     <?php endif; ?>
-                    <form id="libraryItemForm" method="POST" action="<?= $e($libraryUrl) ?><?= $editing ? '/' . (int) $editingItem['id'] . '/update' : '' ?>" class="user-form content-form" enctype="multipart/form-data">
+                    <form id="libraryItemForm" method="POST" action="<?= $e($libraryUrl) ?><?= $editing ? '/' . (int) $editingItem['id'] . '/update' : '' ?>" class="user-form content-form" enctype="multipart/form-data" data-slug-autofill>
                             <?= $csrfField ?>
                             <label for="title">Title</label>
                             <input id="title" name="title" type="text" maxlength="255" value="<?= $e($formValues['title'] ?? '') ?>" required>
@@ -281,6 +281,6 @@ $renderCategoryChildren = static function (array $category, int $depth = 0) use 
             </main>
         </div>
     </div>
-    <script src="<?= $e($baseUrl) ?>/assets/js/dashboard.js?v=library-modal-3"></script>
+    <script src="<?= $e($baseUrl) ?>/assets/js/dashboard.js?v=library-slug-autofill-1"></script>
 </body>
 </html>
