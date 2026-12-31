@@ -110,8 +110,8 @@ $e = static fn (mixed $value): string => htmlspecialchars((string) $value, ENT_Q
                             <textarea id="full_text" name="full_text" rows="10" required><?= $e($formValues['full_text'] ?? '') ?></textarea>
 
                             <label for="thumb_nail">Thumbnail</label>
-                            <input id="thumb_nail" name="thumb_nail" type="file" accept=".webp,.jpg,.jpeg,image/webp,image/jpeg">
-                            <p class="field-hint">WebP or JPEG; max 100 MB.</p>
+                            <input id="thumb_nail" name="thumb_nail" type="file" accept=".webp,.jpg,.jpeg,.png,image/webp,image/jpeg,image/png">
+                            <p class="field-hint">WebP, JPEG, or PNG; max 100 MB.</p>
                             <?php if ($editing && !empty($editingContent['thumb_nail'])): ?>
                                 <p class="field-hint" data-modal-edit-only>
                                     Current: <a href="<?= $e($baseUrl . '/' . $editingContent['thumb_nail']) ?>" target="_blank" rel="noopener noreferrer"><?= $e(basename((string) $editingContent['thumb_nail'])) ?></a>

@@ -262,11 +262,12 @@ class TextContentController extends Controller
 
         $extension = strtolower(pathinfo((string) $file['name'], PATHINFO_EXTENSION));
         $mime = (string) (new \finfo(FILEINFO_MIME_TYPE))->file($file['tmp_name']);
-        $validExtension = in_array($extension, ['webp', 'jpg', 'jpeg'], true);
+        $validExtension = in_array($extension, ['webp', 'jpg', 'jpeg', 'png'], true);
         $validMime = ($extension === 'webp' && $mime === 'image/webp')
-            || (in_array($extension, ['jpg', 'jpeg'], true) && $mime === 'image/jpeg');
+            || (in_array($extension, ['jpg', 'jpeg'], true) && $mime === 'image/jpeg')
+            || ($extension === 'png' && $mime === 'image/png');
         if (!$validExtension || !$validMime) {
-            return [$existing, 'Thumbnail must be a WebP or JPEG image.'];
+            return [$existing, 'Thumbnail must be a WebP, JPEG, or PNG image.'];
         }
 
         $directory = dirname(__DIR__, 3) . '/public/uploads/text-content';

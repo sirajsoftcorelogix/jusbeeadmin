@@ -47,8 +47,8 @@ $e = static fn (mixed $value): string => htmlspecialchars((string) $value, ENT_Q
                             <input id="consellor_name" name="consellor_name" type="text" maxlength="255" value="<?= $e($formValues['consellor_name'] ?? '') ?>" required>
 
                             <label for="profile_thumbnail">Profile thumbnail</label>
-                            <input id="profile_thumbnail" name="profile_thumbnail" type="file" accept=".webp,.jpg,.jpeg,image/webp,image/jpeg">
-                            <p class="field-hint">WebP or JPEG; max 100 MB.</p>
+                            <input id="profile_thumbnail" name="profile_thumbnail" type="file" accept=".webp,.jpg,.jpeg,.png,image/webp,image/jpeg,image/png">
+                            <p class="field-hint">WebP, JPEG, or PNG; max 100 MB.</p>
                             <?php if ($editing && !empty($editingCounsellor['profile_thumbnail'])): ?>
                                 <p class="field-hint">
                                     Current: <a href="<?= $e($baseUrl . '/' . $editingCounsellor['profile_thumbnail']) ?>" target="_blank" rel="noopener noreferrer"><?= $e(basename((string) $editingCounsellor['profile_thumbnail'])) ?></a>

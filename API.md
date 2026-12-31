@@ -1086,4 +1086,4 @@ Returns `200 OK`, with an empty `counsellors` array when no counsellors are veri
 
 Returns `200 OK` with a `counsellor` object using the same fields as a list item. Unknown IDs, invalid IDs, and unverified counsellors return `404 Not Found`. Thumbnail paths are relative to the application base URL.
 
-Create the counsellor table with `database/counsellors.sql` after `ju_users` exists. Existing installations should run `database/migrate_add_counsellor_filters.sql`. Admins can manage counsellor profiles, verification, fees, online/in-person/nearby/affordable/Hindi flags, and WebP/JPEG profile thumbnails at `/counsellors`.
+Create the counsellor table with `database/counsellors.sql` after `ju_users` exists. Existing installations should run `database/migrate_add_counsellor_filters.sql`. Admins can manage counsellor profiles, verification, fees, online/in-person/nearby/affordable/Hindi flags, and WebP/JPEG/PNG profile thumbnails at `/counsellors`.
