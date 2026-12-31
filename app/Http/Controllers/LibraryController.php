@@ -320,10 +320,9 @@ class LibraryController extends Controller
             $extension = strtolower(pathinfo((string) $file['name'], PATHINFO_EXTENSION));
             $mime = (string) (new \finfo(FILEINFO_MIME_TYPE))->file($file['tmp_name']);
             if ($field === 'thumbnail') {
-                $valid = in_array($extension, ['webp', 'jpg', 'jpeg'], true)
-                    && in_array($mime, ['image/webp', 'image/jpeg'], true)
-                    && (($extension === 'webp' && $mime === 'image/webp')
-                        || (in_array($extension, ['jpg', 'jpeg'], true) && $mime === 'image/jpeg'));
+                $valid = ($extension === 'webp' && $mime === 'image/webp')
+                    || (in_array($extension, ['jpg', 'jpeg'], true) && $mime === 'image/jpeg')
+                    || ($extension === 'png' && $mime === 'image/png');
             } else {
                 $mediaMimes = [
                     'mp3' => ['audio/mpeg', 'audio/mp3'],
@@ -341,7 +340,7 @@ class LibraryController extends Controller
             }
             if (!$valid) {
                 return [$result, $field === 'thumbnail'
-                    ? 'Thumbnail must be a WebP or JPEG image.'
+                    ? 'Thumbnail must be a WebP, JPEG, or PNG image.'
                     : 'Media file must be a supported MP3, MP4, WAV, MOV, M4V, or M4A file.'];
             }
 

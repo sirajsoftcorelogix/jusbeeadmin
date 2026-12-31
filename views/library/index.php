@@ -219,8 +219,8 @@ $renderCategoryChildren = static function (array $category, int $depth = 0) use 
                             <p class="field-hint">Lowercase letters, numbers, and hyphens.</p>
 
                             <label for="thumbnail">Thumbnail</label>
-                            <input id="thumbnail" name="thumbnail" type="file" accept=".webp,.jpg,.jpeg,image/webp,image/jpeg">
-                            <p class="field-hint">WebP or JPEG; max 100 MB.</p>
+                            <input id="thumbnail" name="thumbnail" type="file" accept=".webp,.jpg,.jpeg,.png,image/webp,image/jpeg,image/png">
+                            <p class="field-hint">WebP, JPEG, or PNG; max 100 MB.</p>
                             <?php if ($editing && !empty($editingItem['thumbnail'])): ?>
                                 <p class="field-hint" data-modal-edit-only>
                                     Current: <a href="<?= $e($baseUrl . '/' . $editingItem['thumbnail']) ?>" target="_blank" rel="noopener noreferrer"><?= $e(basename((string) $editingItem['thumbnail'])) ?></a>
